@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Firebase Compat SDKs for Google Sign-In, Email/Password & Firestore Sync -->
+  <!-- Firebase Compat SDKs for Email/Password Auth, Google Sign-In & Firestore Cloud Sync -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -127,12 +127,11 @@
       'use strict';
 
       // =========================================================================
-      // STORAGE & PRE-LOADED FIREBASE CONFIG (PRESERVES CLOUD SYNC)
+      // ISOLATED PER-USER STORAGE KEYS & FIREBASE CONFIGURATION
       // =========================================================================
-      const STORAGE_KEY = 'second_solaris_school_planner_v4';
+      const USER_STORAGE_PREFIX = 'solaris_planner_v2_';
       const FIREBASE_CFG_KEY = 'second_solaris_firebase_cfg_v4';
-      const LOCAL_GATE_SESSION_KEY = 'second_solaris_local_gate_session_v1';
-      const LOCAL_GATE_PASS_KEY = 'second_solaris_local_gate_pass_v1';
+      const THEME_PREF_KEY = 'second_solaris_theme_pref_v1';
 
       const DEFAULT_FIREBASE_CONFIG = {
         apiKey: '',
@@ -157,19 +156,19 @@
       const PIONEER_PODCASTS = [
         {
           quote: '“Even if the road ahead is unwritten in the stars, hold the torch steady—every quiet step before dawn lights the path you chose.”',
-          source: 'Pioneer Podcast Ep. 14 · Unwritten in the Stars (Startorch Academy)'
+          source: 'Pioneer Podcast Ep. 14 · Unwritten in the Stars (Campus Radio)'
         },
         {
-          quote: '“Five minutes at your desk is louder than five hours of worrying about starting. Open the notebook first, Shibu!”',
+          quote: '“Five minutes at your desk is louder than five hours of worrying about starting. Open your notebook first!”',
           source: 'Pioneer Podcast Ep. 19 · Morning Commute Resonance'
         },
         {
-          quote: '“A true Solaris Vanguard doesn’t sprint until collapse—they balance steel discipline with intentional rest.”',
+          quote: '“A true Solaris scholar doesn’t sprint until collapse—they balance steady discipline with intentional rest.”',
           source: 'Pioneer Podcast Ep. 22 · Pacing the Long Semester'
         },
         {
-          quote: '“Formulas and blueprints aren’t just exam ink; they’re the language you’re using to build your future self.”',
-          source: 'Pioneer Podcast Ep. 27 · Civil Foundations & Clarity'
+          quote: '“Notes and problem sets aren’t just exam ink; they’re the stepping stones you’re using to build your future self.”',
+          source: 'Pioneer Podcast Ep. 27 · Foundations & Clarity'
         }
       ];
 
@@ -181,142 +180,160 @@
         { id: 'eyemask', name: 'Steam Lavender Eye Mask', cat: 'Rest & Recovery', price: 450, icon: '😴', effectLabel: 'Fatigue -18% · Aesthetics +2', fatigueDelta: -18, statKey: 'Aesthetics', statDelta: 2 },
         { id: 'bathsalts', name: 'Solaris Onsen Bath Salts', cat: 'Rest & Recovery', price: 620, icon: '🛁', effectLabel: 'Fatigue -25%', fatigueDelta: -25, statKey: null, statDelta: 0 },
         { id: 'stretchmat', name: 'Campus Compact Yoga Mat', cat: 'Rest & Recovery', price: 780, icon: '🧘', effectLabel: 'Fatigue -15% · Physique +4', fatigueDelta: -15, statKey: 'Physique', statDelta: 4 },
-        { id: 'fountainpen', name: 'Startorch Brass Fountain Pen', cat: 'Focus & Boosters', price: 850, icon: '✒️', effectLabel: 'Knowledge +5 · Thinking +3', fatigueDelta: 0, statKey: 'Knowledge', statDelta: 5 },
-        { id: 'draftingset', name: 'Precision Architect Scale Set', cat: 'Focus & Boosters', price: 960, icon: '📐', effectLabel: 'Thinking +6 · Knowledge +3', fatigueDelta: 0, statKey: 'Thinking', statDelta: 6 },
-        { id: 'flashcards', name: 'MEXT Kanji & Formula Deck', cat: 'Focus & Boosters', price: 540, icon: '🗂️', effectLabel: 'Knowledge +4', fatigueDelta: 0, statKey: 'Knowledge', statDelta: 4 },
+        { id: 'fountainpen', name: 'Academy Brass Fountain Pen', cat: 'Focus & Boosters', price: 850, icon: '✒️', effectLabel: 'Knowledge +5 · Thinking +3', fatigueDelta: 0, statKey: 'Knowledge', statDelta: 5 },
+        { id: 'draftingset', name: 'Precision Study Scale Set', cat: 'Focus & Boosters', price: 960, icon: '📐', effectLabel: 'Thinking +6 · Knowledge +3', fatigueDelta: 0, statKey: 'Thinking', statDelta: 6 },
+        { id: 'flashcards', name: 'Spaced-Repetition Deck', cat: 'Focus & Boosters', price: 540, icon: '🗂️', effectLabel: 'Knowledge +4', fatigueDelta: 0, statKey: 'Knowledge', statDelta: 4 },
         { id: 'blazerpin', name: 'Golden Starlight Lapel Pin', cat: 'Campus & Cosy', price: 1100, icon: '🌟', effectLabel: 'Popularity +45 · Aesthetics +4', fatigueDelta: 0, statKey: 'Popularity', statDelta: 45 },
         { id: 'deskplant', name: 'Mini Potted Monstera', cat: 'Campus & Cosy', price: 640, icon: '🪴', effectLabel: 'Aesthetics +5 · Fatigue -5%', fatigueDelta: -5, statKey: 'Aesthetics', statDelta: 5 }
       ];
 
-      const DEFAULT_STATE = {
-        themeMode: 'light',
-        activeTab: 'hub',
-        selectedDay: 'Sun',
-        fatigue: 24,
-        coins: 15300,
-        streakDays: 4,
-        abbyLineIndex: 0,
-        podcastIndex: 0,
-        profile: {
-          name: 'Shibu',
-          major: 'Civil Engineering',
-          goalTrack: 'MEXT Scholarship · Startorch Vanguard',
-          studentId: 'SOL-2026-0819',
-          pfpUrl: '',
-          affiliations: 'Pradita University · HIMTEKS · Startorch Academy',
-          goals: 'Master Mechanics of Materials, stay consistent with daily study blocks, and build unshakeable self-discipline.',
-          targets: 'Keep weekly time-block clear rate above 75%, keep Fatigue under 60%, and hit rank-up milestones steadily.',
-          dream: 'Become a capable, grounded engineer & scholar who turns consistent daily habits into a life I am genuinely proud of.'
-        },
-        stageGoal: {
-          title: 'Semester Assessment & Midterms',
-          dueDate: '2026-12-07',
-          progress: 48
-        },
-        params: {
-          Popularity: { value: 1450, target: 2000, icon: '🔥', color: '#ea580c' },
-          Knowledge: { value: 128, target: 200, icon: '📘', color: '#0284c7' },
-          Thinking: { value: 124, target: 200, icon: '💡', color: '#d97706' },
-          Aesthetics: { value: 72, target: 150, icon: '🎨', color: '#7c3aed' },
-          Physique: { value: 78, target: 150, icon: '⚡', color: '#059669' }
-        },
-        agenda: [
-          { id: 'ag-1', day: 'Sun', time: '06:30–07:30', category: 'COMMUTE FOCUS', title: 'Pioneer Podcast & Morning Formula Review', fatigueDelta: -5, done: true, locked: false, color: 'emerald' },
-          { id: 'ag-2', day: 'Sun', time: '08:00–11:00', category: 'UNI / LECTURES', title: 'Structural Analysis & Mechanics Problem Set', fatigueDelta: 12, done: false, locked: false, color: 'sky' },
-          { id: 'ag-3', day: 'Sun', time: '13:30–15:30', category: 'SCHOLARSHIP PREP', title: 'MEXT Research Plan & English Mock Drills', fatigueDelta: 14, done: false, locked: false, color: 'amber' },
-          { id: 'ag-4', day: 'Sun', time: '16:30–18:00', category: 'ORG / CAMPUS', title: 'HIMTEKS Committee Sync & Logistics', fatigueDelta: 8, done: false, locked: false, color: 'teal' },
-          { id: 'ag-5', day: 'Sun', time: '20:00–22:00', category: 'ME TIME / REST', title: 'Wuthering Waves Dailies & Cozy Matcha Wind-Down', fatigueDelta: -30, done: false, locked: true, color: 'rose' },
-          { id: 'ag-6', day: 'Mon', time: '08:00–11:30', category: 'UNI / LECTURES', title: 'Mechanics of Materials Lecture & Lab', fatigueDelta: 15, done: false, locked: false, color: 'sky' },
-          { id: 'ag-7', day: 'Mon', time: '14:00–16:00', category: 'SCHOLARSHIP PREP', title: 'Japanese Reading & Past Exam Paper', fatigueDelta: 12, done: false, locked: false, color: 'amber' },
-          { id: 'ag-8', day: 'Mon', time: '19:30–21:30', category: 'ME TIME / REST', title: 'Guilt-Free Gaming & Early Sleep', fatigueDelta: -25, done: false, locked: false, color: 'rose' }
-        ],
-        assignments: [
-          { id: 'as-1', title: 'Mechanics of Materials — Bending Stress Lab Report', course: 'CE302', dueDate: '2026-12-02', dueTime: '23:59', priority: 'High', done: false, gcalSynced: false },
-          { id: 'as-2', title: 'MEXT Scholarship Statement of Purpose v2 Draft', course: 'MEXT Prep', dueDate: '2026-12-05', dueTime: '18:00', priority: 'High', done: false, gcalSynced: false },
-          { id: 'as-3', title: 'HIMTEKS Workshop Proposal & Budget Sheet', course: 'Student Org', dueDate: '2026-12-06', dueTime: '17:00', priority: 'Medium', done: false, gcalSynced: false }
-        ],
-        journalEntries: [
-          {
-            id: 'jn-1',
-            title: 'Week 12 Campus Check-In & Mechanics Notes',
-            date: '2026-11-29',
-            html: '<h3>Today’s Key Takeaways</h3><ul><li>Completed morning formula warm-up before opening social media.</li><li><mark>Remember:</mark> Unlock evening Me Time by finishing at least 2 core blocks first!</li></ul>'
-          },
-          {
-            id: 'jn-2',
-            title: 'MEXT Scholarship Research Outline',
-            date: '2026-11-27',
-            html: '<p>Focus on <b>seismic-resilient structural design</b> and sustainable urban infrastructure.</p>'
-          },
-          {
-            id: 'jn-3',
-            title: 'Pioneer Podcast Reflection — 5-Minute Rule',
-            date: '2026-11-25',
-            html: '<p>Whenever resistance feels heavy, commit to <u>just 5 minutes</u> on the timer.</p>'
-          }
-        ],
-        gcalEmbedUrl: 'https://calendar.google.com/calendar/embed?src=en.indonesian%23holiday%40group.v.calendar.google.com&ctz=Asia%2FJakarta',
-        timer: {
-          modeLabel: '5m Spark',
-          totalSeconds: 300,
-          remainingSeconds: 300,
-          running: false
-        },
-        lastUpdated: Date.now()
-      };
-
       // =========================================================================
-      // STATE INITIALIZATION & SAFE HELPERS
+      // STRICTLY GENERIC DEFAULT STATE (ZERO PERSONAL DATA IN SOURCE CODE)
       // =========================================================================
-      function cloneObj(o) {
-        return JSON.parse(JSON.stringify(o));
+      function createGenericDefaultState(uid) {
+        const shortCode = uid ? uid.slice(0, 6).toUpperCase() : '000001';
+        return {
+          themeMode: localStorage.getItem(THEME_PREF_KEY) || 'light',
+          activeTab: 'hub',
+          selectedDay: 'Mon',
+          fatigue: 15,
+          coins: 1200,
+          streakDays: 1,
+          abbyLineIndex: 0,
+          podcastIndex: 0,
+          profile: {
+            name: 'Student',
+            major: 'General Studies',
+            goalTrack: 'Semester Honors Track',
+            studentId: 'SOL-' + shortCode,
+            pfpUrl: '',
+            affiliations: 'Campus Club',
+            goals: 'Stay consistent with daily study habits',
+            targets: 'Complete weekly tasks on time',
+            dream: 'Build a life I am proud of'
+          },
+          stageGoal: {
+            title: 'Midterm & Semester Milestone',
+            dueDate: '2026-12-15',
+            progress: 20
+          },
+          params: {
+            Popularity: { value: 250, target: 1000, icon: '🔥', color: '#ea580c' },
+            Knowledge: { value: 40, target: 200, icon: '📘', color: '#0284c7' },
+            Thinking: { value: 35, target: 200, icon: '💡', color: '#d97706' },
+            Aesthetics: { value: 30, target: 150, icon: '🎨', color: '#7c3aed' },
+            Physique: { value: 35, target: 150, icon: '⚡', color: '#059669' }
+          },
+          agenda: [
+            { id: 'ag-1', day: 'Mon', time: '08:00–09:30', category: 'MORNING FOCUS', title: 'Warm-Up Review & Daily Planning', fatigueDelta: 5, done: false, locked: false, color: 'sky' },
+            { id: 'ag-2', day: 'Mon', time: '10:00–12:00', category: 'CORE STUDY', title: 'Primary Lecture & Practice Problems', fatigueDelta: 12, done: false, locked: false, color: 'amber' },
+            { id: 'ag-3', day: 'Mon', time: '19:30–21:00', category: 'ME TIME / REST', title: 'Evening Recharge & Hobby Wind-Down', fatigueDelta: -20, done: false, locked: true, color: 'rose' },
+            { id: 'ag-4', day: 'Sun', time: '09:00–11:00', category: 'WEEKLY REVIEW', title: 'Organize Notes & Upcoming Week', fatigueDelta: 8, done: false, locked: false, color: 'emerald' }
+          ],
+          assignments: [
+            { id: 'as-1', title: 'Weekly Reading Summary & Quiz Prep', course: 'CORE-101', dueDate: '2026-12-05', dueTime: '23:59', priority: 'High', done: false, gcalSynced: false },
+            { id: 'as-2', title: 'Lab Worksheet & Problem Set #1', course: 'LAB-102', dueDate: '2026-12-08', dueTime: '18:00', priority: 'Medium', done: false, gcalSynced: false }
+          ],
+          journalEntries: [
+            {
+              id: 'jn-1',
+              title: 'Day 1 — Setting Up My Personal Campus Hub',
+              date: new Date().toISOString().slice(0, 10),
+              html: '<h3>First Entry</h3><ul><li>Customize my Student ID profile and targets.</li><li><mark>Tip:</mark> Use the 5-minute Spark timer whenever getting started feels tough!</li></ul>'
+            }
+          ],
+          gcalEmbedUrl: 'https://calendar.google.com/calendar/embed?src=en.usa%23holiday%40group.v.calendar.google.com&ctz=UTC',
+          timer: {
+            modeLabel: '5m Spark',
+            totalSeconds: 300,
+            remainingSeconds: 300,
+            running: false
+          },
+          lastUpdated: 0
+        };
       }
 
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return cloneObj(DEFAULT_STATE);
-          const parsed = JSON.parse(raw);
-          const merged = {
-            ...cloneObj(DEFAULT_STATE),
-            ...parsed,
-            profile: { ...cloneObj(DEFAULT_STATE.profile), ...(parsed.profile || {}) },
-            stageGoal: { ...cloneObj(DEFAULT_STATE.stageGoal), ...(parsed.stageGoal || {}) },
-            params: { ...cloneObj(DEFAULT_STATE.params), ...(parsed.params || {}) },
-            timer: { ...cloneObj(DEFAULT_STATE.timer), ...(parsed.timer || {}), running: false }
-          };
-          return merged;
-        } catch (err) {
-          return cloneObj(DEFAULT_STATE);
-        }
-      }
-
-      let state = loadState();
+      // =========================================================================
+      // RUNTIME STATE (ISOLATED PER SIGNED-IN USER)
+      // =========================================================================
+      let state = createGenericDefaultState(null);
       let activeModal = null; // 'profile' | 'store' | 'sync' | 'targets' | null
       let storeFilter = 'All';
       let editingJournalId = null;
       let abbyDrawerOpen = false;
-      let abbyChatHistory = [
-        {
-          sender: 'abby',
-          text: 'Yahallo, Shibu! I’m keeping an eye on your Fatigue, Pioneer Podcast timer, and assignments. Want to kick off a quick 5-minute Spark or check your Readiness Gauge?'
-        }
-      ];
+      let abbyChatHistory = [];
       let abbyTransientMood = null;
       let abbyTransientTimer = null;
       let abbySquishActive = false;
 
-      // Firebase & Gate Runtime
+      // Firebase Auth, Onboarding & Isolation Runtime
       let fbUser = null;
       let fbDb = null;
+      let fbUnsubscribeSnapshot = null;
+      let fbAuthChecked = false;
       let fbStatus = 'Ready · second-solaris-campus';
-      let localGateUnlocked = localStorage.getItem(LOCAL_GATE_SESSION_KEY) === '1';
-      let gateAuthMode = 'signin'; // 'signin' | 'signup' | 'passcode'
+      let gateAuthMode = 'signup'; // Default to 'signup' for first-time visitors
       let gateErrorMsg = '';
       let gateBusy = false;
+      let showOnboardingModal = false;
+      let onboardingPfpUrl = '';
       let draftPfpUrl = null;
       let remoteSyncLock = false;
       let saveDebounceTimer = null;
+
+      function cloneObj(o) {
+        return JSON.parse(JSON.stringify(o));
+      }
+
+      function getUidStorageKey(uid) {
+        return USER_STORAGE_PREFIX + uid;
+      }
+
+      function loadUserLocalState(uid) {
+        if (!uid) return null;
+        try {
+          const raw = localStorage.getItem(getUidStorageKey(uid));
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          const base = createGenericDefaultState(uid);
+          return {
+            ...base,
+            ...parsed,
+            profile: { ...base.profile, ...(parsed.profile || {}) },
+            stageGoal: { ...base.stageGoal, ...(parsed.stageGoal || {}) },
+            params: { ...base.params, ...(parsed.params || {}) },
+            timer: { ...base.timer, ...(parsed.timer || {}), running: false }
+          };
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function persistState(pushRemote = true) {
+        if (!fbUser) return; // Never persist data without an authenticated account
+        state.lastUpdated = Date.now();
+        try {
+          localStorage.setItem(THEME_PREF_KEY, state.themeMode || 'light');
+          localStorage.setItem(getUidStorageKey(fbUser.uid), JSON.stringify(state));
+        } catch (err) {}
+
+        if (pushRemote && !remoteSyncLock && fbDb) {
+          clearTimeout(saveDebounceTimer);
+          saveDebounceTimer = setTimeout(() => {
+            if (!fbUser || !fbDb) return;
+            fbDb
+              .collection('solaris_planners')
+              .doc(fbUser.uid)
+              .set({ payload: state, updatedAt: Date.now() }, { merge: true })
+              .then(() => {
+                fbStatus = 'Synced · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              })
+              .catch(() => {
+                fbStatus = 'Sync error · Check Firestore Rules';
+              });
+          }, 350);
+        }
+      }
 
       function getSavedFirebaseConfigText() {
         try {
@@ -348,46 +365,29 @@
         }
       }
 
-      function persistState(pushRemote = true) {
-        state.lastUpdated = Date.now();
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {}
-
-        if (pushRemote && !remoteSyncLock && fbUser && fbDb) {
-          clearTimeout(saveDebounceTimer);
-          saveDebounceTimer = setTimeout(() => {
-            fbDb
-              .collection('solaris_planners')
-              .doc(fbUser.uid)
-              .set({ payload: state, updatedAt: Date.now() }, { merge: true })
-              .then(() => {
-                fbStatus = 'Synced · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-              })
-              .catch(() => {
-                fbStatus = 'Sync error · Check Firestore Rules';
-              });
-          }, 350);
-        }
-      }
-
       async function initFirebaseSafely(rawConfigText, userInitiated = false) {
         try {
           const cfg = parseFirebaseConfig(rawConfigText || getSavedFirebaseConfigText());
           if (!cfg || !cfg.projectId) {
             if (userInitiated) showToast('Invalid Firebase config JSON.', '⚠️');
+            fbAuthChecked = true;
+            render();
             return false;
           }
           if (userInitiated) {
             localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(cfg, null, 2));
           }
           if (!window.firebase) {
-            fbStatus = 'Offline Mode (Local Storage)';
+            fbStatus = 'Firebase SDK unavailable';
+            fbAuthChecked = true;
+            render();
             return false;
           }
           if (!window.firebase.apps.length) {
             if (!cfg.apiKey) {
-              fbStatus = 'Paste full firebaseConfig in Account & Sync';
+              fbStatus = 'Configure Firebase apiKey to sign in';
+              fbAuthChecked = true;
+              render();
               return false;
             }
             window.firebase.initializeApp(cfg);
@@ -395,57 +395,121 @@
           const auth = window.firebase.auth();
           fbDb = window.firebase.firestore();
 
-          auth.onAuthStateChanged((user) => {
-            fbUser = user;
-            if (user) {
-              gateErrorMsg = '';
-              fbStatus = 'Synced: ' + (user.email || user.uid);
-              fbDb
-                .collection('solaris_planners')
-                .doc(user.uid)
-                .onSnapshot((snap) => {
-                  if (snap.exists && snap.data() && snap.data().payload) {
-                    const incoming = snap.data().payload;
-                    if ((incoming.lastUpdated || 0) > (state.lastUpdated || 0)) {
-                      remoteSyncLock = true;
-                      state = {
-                        ...cloneObj(DEFAULT_STATE),
-                        ...incoming,
-                        profile: { ...cloneObj(DEFAULT_STATE.profile), ...(incoming.profile || {}) }
-                      };
-                      persistState(false);
-                      applyThemeClass();
-                      render();
-                      setTimeout(() => {
-                        remoteSyncLock = false;
-                      }, 300);
-                    }
-                  }
-                });
-            } else {
-              fbStatus = 'Ready · Sign In to Sync (' + cfg.projectId + ')';
+          auth.onAuthStateChanged(async (user) => {
+            if (fbUnsubscribeSnapshot) {
+              fbUnsubscribeSnapshot();
+              fbUnsubscribeSnapshot = null;
             }
+
+            fbUser = user;
+            fbAuthChecked = true;
+
+            if (!user) {
+              // Wipe in-memory state immediately upon Sign Out so zero data lingers
+              state = createGenericDefaultState(null);
+              activeModal = null;
+              showOnboardingModal = false;
+              abbyDrawerOpen = false;
+              abbyChatHistory = [];
+              fbStatus = 'Signed Out · Sign In or Sign Up to enter';
+              render();
+              return;
+            }
+
+            // Load UID-isolated local state or clean generic slate
+            const cachedUserState = loadUserLocalState(user.uid);
+            state = cachedUserState || createGenericDefaultState(user.uid);
+            if (!cachedUserState && user.displayName) {
+              state.profile.name = user.displayName.split(' ')[0];
+            }
+            if (!cachedUserState && user.photoURL) {
+              state.profile.pfpUrl = user.photoURL;
+            }
+
+            abbyChatHistory = [
+              {
+                sender: 'abby',
+                text: 'Yahallo, ' + (state.profile.name || 'Student') + '! Welcome to your personal Campus Hub. Want to kick off a 5-minute Spark or review your Readiness Gauge?'
+              }
+            ];
+
+            gateErrorMsg = '';
+            fbStatus = 'Synced: ' + (user.email || user.uid);
+
+            // Check Firestore for existing document at solaris_planners/${user.uid}
+            try {
+              const docRef = fbDb.collection('solaris_planners').doc(user.uid);
+              const initialSnap = await docRef.get();
+
+              if (initialSnap.exists && initialSnap.data() && initialSnap.data().payload) {
+                const incoming = initialSnap.data().payload;
+                const base = createGenericDefaultState(user.uid);
+                remoteSyncLock = true;
+                state = {
+                  ...base,
+                  ...incoming,
+                  profile: { ...base.profile, ...(incoming.profile || {}) },
+                  stageGoal: { ...base.stageGoal, ...(incoming.stageGoal || {}) },
+                  params: { ...base.params, ...(incoming.params || {}) },
+                  timer: { ...base.timer, ...(incoming.timer || {}), running: false }
+                };
+                showOnboardingModal = false;
+                persistState(false);
+                setTimeout(() => { remoteSyncLock = false; }, 250);
+              } else if (!cachedUserState) {
+                // Brand-new account with no Firestore save yet -> prompt New Student ID Onboarding
+                onboardingPfpUrl = user.photoURL || '';
+                showOnboardingModal = true;
+              }
+
+              // Attach real-time cross-device Firestore listener for this UID only
+              fbUnsubscribeSnapshot = docRef.onSnapshot((snap) => {
+                if (snap.exists && snap.data() && snap.data().payload) {
+                  const incoming = snap.data().payload;
+                  if ((incoming.lastUpdated || 0) > (state.lastUpdated || 0)) {
+                    const base = createGenericDefaultState(user.uid);
+                    remoteSyncLock = true;
+                    state = {
+                      ...base,
+                      ...incoming,
+                      profile: { ...base.profile, ...(incoming.profile || {}) },
+                      stageGoal: { ...base.stageGoal, ...(incoming.stageGoal || {}) },
+                      params: { ...base.params, ...(incoming.params || {}) },
+                      timer: { ...base.timer, ...(incoming.timer || {}), running: false }
+                    };
+                    persistState(false);
+                    applyThemeClass();
+                    render();
+                    setTimeout(() => { remoteSyncLock = false; }, 300);
+                  }
+                }
+              });
+            } catch (firestoreErr) {
+              fbStatus = 'Signed in (Firestore sync pending)';
+              if (!cachedUserState) {
+                onboardingPfpUrl = user.photoURL || '';
+                showOnboardingModal = true;
+              }
+            }
+
+            applyThemeClass();
             render();
           });
 
           if (userInitiated) showToast('Firebase config saved!', '☁️');
-          render();
           return true;
         } catch (err) {
-          fbStatus = 'Local Mode';
-          if (userInitiated) showToast('Working in offline local mode.', '💾');
+          fbAuthChecked = true;
+          fbStatus = 'Firebase initialization error';
+          if (userInitiated) showToast('Could not initialize Firebase.', '⚠️');
           render();
           return false;
         }
       }
 
       // =========================================================================
-      // ACCOUNT GATE & PROFILE PFP HELPERS
+      // STRICT FIREBASE AUTHENTICATION HANDLERS (NO UNAUTHENTICATED BYPASS)
       // =========================================================================
-      function isGateAuthenticated() {
-        return Boolean(fbUser || localGateUnlocked);
-      }
-
       async function handleEmailAuthSubmit(ev) {
         if (ev) ev.preventDefault();
         const email = (document.getElementById('gate-email')?.value || '').trim();
@@ -466,62 +530,30 @@
         try {
           const ok = await initFirebaseSafely(getSavedFirebaseConfigText(), false);
           if (!ok || !window.firebase || !window.firebase.auth) {
-            throw new Error('Firebase Auth is unavailable offline. Use Offline Campus Passcode instead.');
+            throw new Error('Firebase Auth is not configured yet. Expand "Firebase Config" below to paste your apiKey.');
           }
           if (gateAuthMode === 'signup') {
             await window.firebase.auth().createUserWithEmailAndPassword(email, password);
             setTemporaryAbbyMood('happy', 2600);
-            showToast('Account created & signed in!', '🎉');
+            showToast('Account created! Set up your Student ID.', '🎉');
           } else {
             await window.firebase.auth().signInWithEmailAndPassword(email, password);
             setTemporaryAbbyMood('happy', 2600);
-            showToast('Welcome back, ' + (state.profile.name || 'Shibu') + '!', '✨');
+            showToast('Signed in successfully!', '✨');
           }
         } catch (err) {
           const code = err && err.code ? err.code : '';
           if (code === 'auth/email-already-in-use') {
-            gateErrorMsg = 'That email is already registered. Switch to Sign In!';
+            gateErrorMsg = 'That email is already registered. Switch to "Sign In" above!';
           } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
             gateErrorMsg = 'Invalid email or password. Double-check and try again.';
           } else if (code === 'auth/operation-not-allowed') {
-            gateErrorMsg = 'Enable Email/Password in Firebase Console → Authentication → Sign-in method, or use Continue with Google.';
+            gateErrorMsg = 'Enable Email/Password in Firebase Console → Authentication → Sign-in method, or click "Continue with Google".';
           } else {
             gateErrorMsg = (err && err.message) || 'Authentication failed.';
           }
         } finally {
           gateBusy = false;
-          render();
-        }
-      }
-
-      function handleLocalPasscodeSubmit(ev) {
-        if (ev) ev.preventDefault();
-        const pass = (document.getElementById('gate-passcode')?.value || '').trim();
-        if (!pass || pass.length < 4) {
-          gateErrorMsg = 'Enter at least a 4-character Campus Passcode.';
-          render();
-          return;
-        }
-        const savedPass = localStorage.getItem(LOCAL_GATE_PASS_KEY);
-        if (!savedPass) {
-          localStorage.setItem(LOCAL_GATE_PASS_KEY, pass);
-          localGateUnlocked = true;
-          localStorage.setItem(LOCAL_GATE_SESSION_KEY, '1');
-          gateErrorMsg = '';
-          setTemporaryAbbyMood('happy', 2500);
-          showToast('Campus Passcode set & unlocked!', '🔐');
-          render();
-          return;
-        }
-        if (pass === savedPass) {
-          localGateUnlocked = true;
-          localStorage.setItem(LOCAL_GATE_SESSION_KEY, '1');
-          gateErrorMsg = '';
-          setTemporaryAbbyMood('happy', 2500);
-          showToast('Campus Gate unlocked!', '🔓');
-          render();
-        } else {
-          gateErrorMsg = 'Incorrect Campus Passcode.';
           render();
         }
       }
@@ -532,9 +564,8 @@
         render();
         try {
           const ok = await initFirebaseSafely(getSavedFirebaseConfigText(), false);
-          if (!ok || !window.firebase) {
-            gateErrorMsg = 'Firebase offline—use Offline Campus Passcode below.';
-            showToast('Firebase offline—using Local Storage.', '⚠️');
+          if (!ok || !window.firebase || !window.firebase.auth) {
+            gateErrorMsg = 'Firebase Auth is not configured yet. Expand "Firebase Config" below to paste your apiKey.';
             return;
           }
           const provider = new window.firebase.auth.GoogleAuthProvider();
@@ -542,35 +573,44 @@
           setTemporaryAbbyMood('happy', 2500);
           showToast('Signed in with Google!', '🟢');
         } catch (err) {
-          gateErrorMsg = 'Google Sign-In popup was blocked or unauthorized domain.';
-          showToast('Sign-In popup blocked or unauthorized domain.', '⚠️');
+          gateErrorMsg = (err && err.message) || 'Google Sign-In popup was blocked or unauthorized domain.';
         } finally {
           gateBusy = false;
           render();
         }
       }
 
-      async function handleGoogleSignOut() {
+      async function handleSignOut() {
         try {
+          if (fbUnsubscribeSnapshot) {
+            fbUnsubscribeSnapshot();
+            fbUnsubscribeSnapshot = null;
+          }
           if (window.firebase && window.firebase.auth && fbUser) {
             await window.firebase.auth().signOut();
           }
-          fbUser = null;
-          localGateUnlocked = false;
-          localStorage.removeItem(LOCAL_GATE_SESSION_KEY);
-          activeModal = null;
-          fbStatus = 'Signed Out';
-          showToast('Locked & signed out.', '🔒');
-          render();
         } catch (err) {}
+        fbUser = null;
+        state = createGenericDefaultState(null);
+        activeModal = null;
+        showOnboardingModal = false;
+        abbyDrawerOpen = false;
+        abbyChatHistory = [];
+        gateAuthMode = 'signin';
+        fbStatus = 'Signed Out';
+        showToast('Signed out & locked!', '🔒');
+        render();
       }
 
+      // =========================================================================
+      // PROFILE PICTURE (PFP) IMAGE COMPRESSOR & AVATAR RENDERER
+      // =========================================================================
       function compressImageFileToDataUrl(file, callback) {
         const reader = new FileReader();
         reader.onload = function (e) {
           const img = new Image();
           img.onload = function () {
-            const size = 256;
+            const size = 200;
             const canvas = document.createElement('canvas');
             canvas.width = size;
             canvas.height = size;
@@ -579,7 +619,7 @@
             const sx = (img.width - minSide) / 2;
             const sy = (img.height - minSide) / 2;
             ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-            callback(canvas.toDataURL('image/jpeg', 0.84));
+            callback(canvas.toDataURL('image/jpeg', 0.82));
           };
           img.onerror = function () {
             showToast('Could not read image file.', '⚠️');
@@ -612,8 +652,9 @@
       // =========================================================================
       function applyThemeClass() {
         const html = document.documentElement;
-        let isDark = state.themeMode === 'dark';
-        if (state.themeMode === 'system') {
+        const mode = state.themeMode || localStorage.getItem(THEME_PREF_KEY) || 'light';
+        let isDark = mode === 'dark';
+        if (mode === 'system') {
           isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         }
         html.classList.toggle('dark', isDark);
@@ -659,7 +700,7 @@
       }
 
       // =========================================================================
-      // SUPER CUTE ABBY MASCOT SVG & MOOD ENGINE
+      // SUPER CUTE CUSTOM SVG ABBY MASCOT & MOOD ENGINE
       // =========================================================================
       function getCurrentAbbyMood() {
         if (abbyTransientMood) return abbyTransientMood;
@@ -755,20 +796,20 @@
       }
 
       // =========================================================================
-      // CLASSIC ABBY DIALOGUE LINES
+      // CLASSIC ABBY DIALOGUE LINES (USES CURRENT USER'S PROFILE NAME)
       // =========================================================================
       function getAbbyDialogueLines() {
         const pendingTasks = state.assignments.filter((a) => !a.done).length;
-        const name = state.profile.name || 'Shibu';
+        const name = state.profile.name || 'Student';
         const hour = new Date().getHours();
         const lateNight = hour >= 22 || hour < 5;
 
         return [
           lateNight
-            ? 'Whoa, hold everything, ' + name + '! Your Fatigue is at ' + state.fatigue + '% and it is past 10 PM! Even my stomach is growling in protest—hit the Convenience Mart in your Backpack for a cup ramen or iced matcha right now!'
+            ? 'Whoa, hold everything, ' + name + '! Your Fatigue is at ' + state.fatigue + '% and it is past 10 PM! Even my stomach is growling in protest—hit the School Store for a cup ramen or iced matcha right now!'
             : 'Whoa, hold everything, ' + name + '! Your Fatigue is at ' + state.fatigue + '%! Keep your pacing steady—grab a cup ramen or iced matcha in the School Store whenever your energy dips!',
           'Hey ' + name + ', you still have ' + pendingTasks + ' active assignment' + (pendingTasks === 1 ? '' : 's') + ' on your board! Knock out a 5-minute Spark on the timer first and I’ll guard your snacks!',
-          'Your Stage Goal "' + state.stageGoal.title + '" is sitting at ' + state.stageGoal.progress + '% readiness! One clean study block today pushes you closer to your MEXT & Civil Engineering targets!',
+          'Your Stage Goal "' + state.stageGoal.title + '" is sitting at ' + state.stageGoal.progress + '% readiness! One clean study block today pushes you closer to your ' + state.profile.major + ' goals!',
           'Don’t forget the Solaris golden rule, ' + name + ': clear your core study blocks first so you can unlock evening Me Time completely guilt-free!'
         ];
       }
@@ -799,7 +840,7 @@
           const dt = getLiveDateTimeParts();
           clockEl.textContent = dt.timeStr;
         }
-        if (state.timer.running) {
+        if (fbUser && state.timer.running) {
           if (state.timer.remainingSeconds > 0) {
             state.timer.remainingSeconds -= 1;
             const timerTextEl = document.getElementById('timer-display-text');
@@ -822,9 +863,6 @@
         }
       }, 1000);
 
-      // =========================================================================
-      // RANK HELPER FOR STUDENT GROWTH PARAMETERS
-      // =========================================================================
       function getParamRank(val, target) {
         const ratio = val / Math.max(1, target);
         if (ratio >= 0.9) return { letter: 'S', cls: 'bg-amber-400 text-slate-950' };
@@ -835,14 +873,15 @@
       }
 
       // =========================================================================
-      // RENDERING VIEWS
+      // MAIN RENDER DISPATCHER (STRICT AUTH GATE FIRST)
       // =========================================================================
       function render() {
         applyThemeClass();
         const root = document.getElementById('app');
         if (!root) return;
 
-        if (!isGateAuthenticated()) {
+        // Strictly require an authenticated Firebase account before showing planner UI
+        if (!fbUser) {
           root.innerHTML = renderAuthGateHtml();
           bindAuthGateEvents();
           return;
@@ -857,12 +896,205 @@
           renderMainTabContentHtml() +
           renderCautionFooterHtml() +
           '</div>' +
+          renderOnboardingModalHtml() +
           renderModalOverlayHtml() +
           renderAbbyAiDrawerHtml();
 
         bindEvents();
       }
 
+      // =========================================================================
+      // STRICT SIGN-UP / SIGN-IN GATE SCREEN (DEFAULT: SIGN UP FOR NEW USERS)
+      // =========================================================================
+      function renderAuthGateHtml() {
+        const dt = getLiveDateTimeParts();
+        const themeBtn = (mode, icon, label) => {
+          const active = (state.themeMode || 'light') === mode;
+          return (
+            '<button type="button" data-theme-mode="' + mode + '" class="tactile-btn px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ' +
+            (active
+              ? 'bg-amber-400 text-slate-950 shadow-2xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800') +
+            '"><span>' + icon + '</span><span>' + label + '</span></button>'
+          );
+        };
+
+        return (
+          '<div class="min-h-screen flex flex-col justify-between px-4 py-6">' +
+          '<div class="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">' +
+          '<div class="rounded-2xl px-5 py-2.5 min-w-[190px] bg-gradient-to-r from-[#1ca7ec] to-[#38bdf8] text-white shadow-sm flex items-center justify-between gap-4">' +
+          '<div class="leading-tight">' +
+          '<div class="font-mono text-sm font-extrabold">' + dt.mm + '/' + dt.dd + ' • ' + dt.weekday + '</div>' +
+          '<div id="live-clock-text" class="font-mono text-[10px] opacity-90">' + dt.timeStr + ' · CAMPUS GATE</div>' +
+          '</div>' +
+          '<span class="text-base">🛡️</span>' +
+          '</div>' +
+          '<div class="inline-flex items-center gap-0.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-0.5 shadow-2xs">' +
+          themeBtn('light', '☀️', 'Light') +
+          themeBtn('dark', '🌙', 'Dark') +
+          themeBtn('system', '💻', 'System') +
+          '</div>' +
+          '</div>' +
+
+          '<div class="max-w-md w-full mx-auto my-6 solaris-pop-card rounded-3xl p-6 sm:p-7 bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-sky-800/70 shadow-xl space-y-5">' +
+          '<div class="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#fff5f7] dark:bg-[#23141b] border border-pink-200 dark:border-pink-800/70">' +
+          '<div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#fffbeb] to-[#fef08a] border-2 border-[#facc15] flex items-center justify-center shrink-0">' +
+          renderAbbyMascotSvg('happy', 'w-12 h-12', true) +
+          '</div>' +
+          '<div class="space-y-0.5">' +
+          '<div class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">SECOND SOLARIS SCHOOL GATE</div>' +
+          '<p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-snug">Create your own Second Solaris School account so your Student ID, schedule, and progress stay strictly yours.</p>' +
+          '</div>' +
+          '</div>' +
+
+          '<div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">' +
+          '<button type="button" data-gate-mode="signup" class="tactile-btn py-2 rounded-xl text-xs font-extrabold ' + (gateAuthMode === 'signup' ? 'bg-[#0284c7] text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300') + '">✨ Sign Up (New Student)</button>' +
+          '<button type="button" data-gate-mode="signin" class="tactile-btn py-2 rounded-xl text-xs font-extrabold ' + (gateAuthMode === 'signin' ? 'bg-[#0284c7] text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300') + '">🔑 Sign In</button>' +
+          '</div>' +
+
+          (gateErrorMsg
+            ? '<div class="p-3 rounded-xl bg-rose-500/15 border border-rose-400/50 text-rose-700 dark:text-rose-300 text-xs font-bold">' + escapeHtml(gateErrorMsg) + '</div>'
+            : '') +
+
+          '<form id="form-gate-email" class="space-y-3">' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Email Address</label>' +
+          '<input id="gate-email" type="email" autocomplete="email" required placeholder="student@solaris.edu" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Password</label>' +
+          '<input id="gate-password" type="password" autocomplete="' + (gateAuthMode === 'signup' ? 'new-password' : 'current-password') + '" required placeholder="Min. 6 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm" />' +
+          '</div>' +
+          '<button type="submit" ' + (gateBusy ? 'disabled' : '') + ' class="tactile-btn w-full py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold text-xs shadow-2xs disabled:opacity-60">' +
+          (gateBusy ? 'Verifying...' : gateAuthMode === 'signup' ? '✨ Create Account & Set Up Student ID' : '🚀 Sign In to My Campus Hub') +
+          '</button>' +
+          '</form>' +
+
+          '<div class="relative flex items-center justify-center">' +
+          '<div class="border-t border-slate-200 dark:border-slate-800 w-full"></div>' +
+          '<span class="px-3 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold uppercase text-slate-400">OR GOOGLE ACCOUNT</span>' +
+          '<div class="border-t border-slate-200 dark:border-slate-800 w-full"></div>' +
+          '</div>' +
+
+          '<button type="button" id="btn-gate-google" ' + (gateBusy ? 'disabled' : '') + ' class="tactile-btn w-full py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-slate-950 font-extrabold text-xs shadow-2xs flex items-center justify-center gap-2 disabled:opacity-60">' +
+          '<span>🌐</span><span>Continue with Google</span>' +
+          '</button>' +
+
+          '<details class="pt-1 text-xs">' +
+          '<summary class="cursor-pointer font-mono text-[11px] font-bold text-slate-500 hover:text-sky-600">⚙️ Firebase Config (' + escapeHtml(fbStatus) + ')</summary>' +
+          '<div class="mt-2 space-y-2">' +
+          '<textarea id="inp-gate-fb-cfg" rows="5" class="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 font-mono text-[10px]">' + escapeHtml(getSavedFirebaseConfigText()) + '</textarea>' +
+          '<button type="button" id="btn-gate-save-fb" class="tactile-btn px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold">Save Firebase Config</button>' +
+          '</div>' +
+          '</details>' +
+          '</div>' +
+
+          renderCautionFooterHtml() +
+          '</div>'
+        );
+      }
+
+      function bindAuthGateEvents() {
+        document.querySelectorAll('[data-theme-mode]').forEach((btn) => {
+          btn.onclick = (ev) => {
+            state.themeMode = btn.getAttribute('data-theme-mode');
+            localStorage.setItem(THEME_PREF_KEY, state.themeMode);
+            showToast('Theme: ' + state.themeMode.toUpperCase(), state.themeMode === 'dark' ? '🌙' : '☀️', ev);
+            render();
+          };
+        });
+        document.querySelectorAll('[data-gate-mode]').forEach((btn) => {
+          btn.onclick = () => {
+            gateAuthMode = btn.getAttribute('data-gate-mode');
+            gateErrorMsg = '';
+            render();
+          };
+        });
+        const formEmail = document.getElementById('form-gate-email');
+        if (formEmail) formEmail.onsubmit = handleEmailAuthSubmit;
+        const btnGateGoogle = document.getElementById('btn-gate-google');
+        if (btnGateGoogle) btnGateGoogle.onclick = handleGoogleSignIn;
+        const btnGateSaveFb = document.getElementById('btn-gate-save-fb');
+        if (btnGateSaveFb) {
+          btnGateSaveFb.onclick = () => {
+            const txt = document.getElementById('inp-gate-fb-cfg')?.value || '';
+            initFirebaseSafely(txt, true);
+          };
+        }
+      }
+
+      // =========================================================================
+      // NEW STUDENT ID ONBOARDING MODAL (FIRST-TIME ACCOUNTS ONLY)
+      // =========================================================================
+      function renderOnboardingModalHtml() {
+        if (!showOnboardingModal) return '';
+        return (
+          '<div class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">' +
+          '<div class="solaris-pop-card w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-300 p-6 shadow-2xl space-y-4">' +
+          '<div class="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#fff5f7] dark:bg-[#23141b] border border-pink-200 dark:border-pink-800">' +
+          '<div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#fffbeb] to-[#fef08a] border-2 border-[#facc15] flex items-center justify-center shrink-0">' +
+          renderAbbyMascotSvg('happy', 'w-12 h-12', true) +
+          '</div>' +
+          '<div>' +
+          '<div class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">NEW STUDENT REGISTRATION</div>' +
+          '<h3 class="text-base font-extrabold text-slate-900 dark:text-white">Set Up Your Personal Student ID</h3>' +
+          '<p class="text-xs text-slate-600 dark:text-slate-300">Everything you enter here is saved privately to your own account.</p>' +
+          '</div>' +
+          '</div>' +
+
+          '<div class="flex items-center gap-4 p-3.5 rounded-2xl bg-sky-50/70 dark:bg-slate-950 border border-sky-200 dark:border-slate-800">' +
+          renderAvatarVisualHtml(onboardingPfpUrl, 'w-16 h-16', 'text-lg') +
+          '<div class="flex-1 space-y-2">' +
+          '<div class="text-[10px] font-mono font-extrabold uppercase text-[#0284c7] dark:text-sky-400">OPTIONAL PROFILE PICTURE (PFP)</div>' +
+          '<div class="flex flex-wrap gap-2">' +
+          '<label class="tactile-btn cursor-pointer px-3 py-1.5 rounded-xl bg-[#0284c7] text-white font-extrabold text-xs">' +
+          '<span>📁 Upload Photo</span>' +
+          '<input id="onboard-pfp-file" type="file" accept="image/*" class="hidden" />' +
+          '</label>' +
+          '<input id="onboard-pfp-url" type="url" placeholder="Or paste image URL..." value="' + escapeHtml(onboardingPfpUrl.startsWith('data:') ? '' : onboardingPfpUrl) + '" class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
+          '</div>' +
+          '</div>' +
+          '</div>' +
+
+          '<form id="form-student-onboarding" class="space-y-3">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Your Name / Callsign *</label>' +
+          '<input id="onboard-name" type="text" required value="' + escapeHtml(state.profile.name === 'Student' ? '' : state.profile.name) + '" placeholder="e.g. Alex" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Major / Study Track *</label>' +
+          '<input id="onboard-major" type="text" required placeholder="e.g. Computer Science" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />' +
+          '</div>' +
+          '</div>' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Affiliations / School / Club</label>' +
+          '<input id="onboard-affil" type="text" placeholder="e.g. Solaris University · Robotics Club" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Core Goals</label>' +
+          '<input id="onboard-goals" type="text" placeholder="e.g. Master algorithms and stay consistent daily" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Semester Targets</label>' +
+          '<input id="onboard-targets" type="text" placeholder="e.g. Finish all weekly study blocks on schedule" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Dream &amp; Vision</label>' +
+          '<input id="onboard-dream" type="text" placeholder="e.g. Build meaningful projects and graduate with honors" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold" />' +
+          '</div>' +
+          '<button type="submit" class="tactile-btn w-full py-3 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-slate-950 font-extrabold text-xs shadow-sm">' +
+          '🪪 Issue My Student ID &amp; Enter Campus Hub' +
+          '</button>' +
+          '</form>' +
+          '</div>' +
+          '</div>'
+        );
+      }
+
+      // =========================================================================
+      // TOP HEADER BAR
+      // =========================================================================
       function renderTopHeaderHtml(dt, pendingCount) {
         const navTab = (id, icon, label, badge = '') => {
           const active = state.activeTab === id;
@@ -923,7 +1155,7 @@
           '<span>🪙</span><span>' + state.coins.toLocaleString() + '</span>' +
           '</button>' +
           '<button id="btn-open-sync" class="tactile-btn px-3.5 py-1 rounded-full bg-[#f0f9ff] dark:bg-sky-950/50 border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 text-xs font-extrabold flex items-center gap-1.5">' +
-          '<span>' + (fbUser ? '🟢' : '🔐') + '</span><span>' + (fbUser ? 'Synced' : 'Account & Sync') + '</span>' +
+          '<span>🟢</span><span>Account &amp; Sync</span>' +
           '</button>' +
           '<button id="btn-header-signout" title="Lock & Sign Out" class="tactile-btn px-3 py-1 rounded-full bg-slate-100 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-950/60 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-rose-600 text-xs font-extrabold flex items-center gap-1">' +
           '<span>🔒</span><span>Sign Out</span>' +
@@ -945,7 +1177,7 @@
       }
 
       // =========================================================================
-      // TAB 1: CLASSIC CAMPUS HUB (MATCHING YOUR SCREENSHOTS + NEW PATCHES)
+      // TAB 1: CAMPUS HUB
       // =========================================================================
       function renderCampusHubHtml() {
         const lines = getAbbyDialogueLines();
@@ -1088,7 +1320,7 @@
           '<div class="solaris-pop-card rounded-3xl p-5 bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-sky-800/70 shadow-2xs space-y-3">' +
           '<div class="flex items-center justify-between">' +
           '<span class="px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 font-mono text-[10px] font-extrabold uppercase tracking-wider">' +
-          '⏱️ FOCUS & POMODORO TIMER' +
+          '⏱️ FOCUS &amp; POMODORO TIMER' +
           '</span>' +
           '<span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">' + escapeHtml(state.timer.modeLabel) + '</span>' +
           '</div>' +
@@ -1336,7 +1568,7 @@
       }
 
       // =========================================================================
-      // TAB 3: TIME CALENDAR (RESTORED GOOGLE CALENDAR EMBED + TASK OVERLAY)
+      // TAB 3: TIME CALENDAR (GOOGLE CALENDAR EMBED + TASK OVERLAY)
       // =========================================================================
       function renderCalendarTabHtml() {
         return (
@@ -1400,8 +1632,8 @@
           '</div>' +
           '<form id="form-add-assignment" class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">' +
           '<input id="inp-as-title" type="text" required placeholder="Assignment or milestone title..." class="sm:col-span-5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold" />' +
-          '<input id="inp-as-course" type="text" placeholder="Course (e.g. CE302)" value="CE302" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
-          '<input id="inp-as-date" type="date" value="2026-12-04" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
+          '<input id="inp-as-course" type="text" placeholder="Course (e.g. CORE-101)" value="CORE-101" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
+          '<input id="inp-as-date" type="date" value="2026-12-08" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
           '<button type="submit" class="sm:col-span-2 tactile-btn px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs">+ Add Task</button>' +
           '</form>' +
           '<div class="space-y-2.5">' +
@@ -1492,7 +1724,7 @@
       }
 
       // =========================================================================
-      // MODALS: CUSTOMIZABLE STUDENT ID PROFILE, EXPANDED KONBINI MART, SYNC & TARGETS
+      // MODALS: CUSTOMIZABLE STUDENT ID PROFILE (+PFP), KONBINI MART, TARGETS & SYNC
       // =========================================================================
       function renderModalOverlayHtml() {
         if (!activeModal) return '';
@@ -1510,7 +1742,7 @@
             renderAvatarVisualHtml(previewPfp, 'w-16 h-16 sm:w-20 sm:h-20', 'text-xl') +
             '<div class="flex-1 min-w-0 space-y-1">' +
             '<div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest opacity-90">' +
-            '<span>STARTORCH ACADEMY • ID ' + escapeHtml(state.profile.studentId) + '</span>' +
+            '<span>SECOND SOLARIS ACADEMY • ID ' + escapeHtml(state.profile.studentId) + '</span>' +
             '<span>STREAK ' + state.streakDays + 'D</span>' +
             '</div>' +
             '<div class="text-xl font-extrabold truncate">' + escapeHtml(state.profile.name) + '</div>' +
@@ -1673,137 +1905,22 @@
           '<h3 class="text-base font-extrabold">☁️ Account &amp; Cloud Sync</h3>' +
           '<button data-close-modal="1" class="tactile-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>' +
           '</div>' +
-          '<div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-xs font-bold text-sky-900 dark:text-sky-200">' +
-          'Status: ' + escapeHtml(fbStatus) +
+          '<div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-xs font-bold text-sky-900 dark:text-sky-200 space-y-1">' +
+          '<div>Status: ' + escapeHtml(fbStatus) + '</div>' +
+          '<div class="font-mono text-[10px] opacity-80">Account UID: ' + escapeHtml(fbUser ? fbUser.uid : 'None') + '</div>' +
           '</div>' +
           '<div>' +
-          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Firebase Config JSON (Pre-configured for second-solaris-campus)</label>' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Firebase Config JSON (second-solaris-campus)</label>' +
           '<textarea id="inp-fb-cfg" rows="6" class="w-full p-3 rounded-2xl bg-slate-100 dark:bg-slate-950 font-mono text-[11px]">' + escapeHtml(getSavedFirebaseConfigText()) + '</textarea>' +
           '</div>' +
           '<div class="flex flex-wrap gap-2">' +
           '<button id="btn-save-fb-cfg" class="tactile-btn px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Save Config</button>' +
           '<button id="btn-sync-now" class="tactile-btn px-3.5 py-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold">☁️ Sync Now</button>' +
-          (!fbUser
-            ? '<button id="btn-google-signin" class="tactile-btn px-4 py-2 rounded-xl bg-[#0284c7] text-white font-extrabold text-xs">Continue with Google</button>'
-            : '') +
-          '<button id="btn-google-signout" class="tactile-btn px-4 py-2 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 font-extrabold text-xs">🔒 Sign Out &amp; Lock (' + escapeHtml(fbUser ? (fbUser.email || 'Account') : 'Campus Passcode') + ')</button>' +
+          '<button id="btn-google-signout" class="tactile-btn px-4 py-2 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 font-extrabold text-xs">🔒 Sign Out (' + escapeHtml(fbUser ? (fbUser.email || 'Account') : '') + ')</button>' +
           '</div>' +
           '</div>' +
           '</div>'
         );
-      }
-
-      // =========================================================================
-      // ACCOUNT SIGN UP & SIGN IN LOCK SCREEN GATE
-      // =========================================================================
-      function renderAuthGateHtml() {
-        const dt = getLiveDateTimeParts();
-        const hasSavedPasscode = Boolean(localStorage.getItem(LOCAL_GATE_PASS_KEY));
-        const themeBtn = (mode, icon, label) => {
-          const active = state.themeMode === mode;
-          return (
-            '<button type="button" data-theme-mode="' + mode + '" class="tactile-btn px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ' +
-            (active
-              ? 'bg-amber-400 text-slate-950 shadow-2xs'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800') +
-            '"><span>' + icon + '</span><span>' + label + '</span></button>'
-          );
-        };
-
-        return (
-          '<div class="min-h-screen flex flex-col justify-between px-4 py-6">' +
-          '<div class="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">' +
-          '<div class="rounded-2xl px-5 py-2 bg-gradient-to-r from-[#1ca7ec] to-[#38bdf8] text-white shadow-sm flex items-center gap-4">' +
-          '<div class="leading-tight">' +
-          '<div class="font-mono text-sm font-extrabold">' + dt.mm + '/' + dt.dd + ' • ' + dt.weekday + '</div>' +
-          '<div class="font-mono text-[10px] opacity-90">' + dt.timeStr + ' · SECOND SOLARIS GATE</div>' +
-          '</div>' +
-          '<span class="text-base">🛡️</span>' +
-          '</div>' +
-          '<div class="inline-flex items-center gap-0.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-0.5 shadow-2xs">' +
-          themeBtn('light', '☀️', 'Light') +
-          themeBtn('dark', '🌙', 'Dark') +
-          themeBtn('system', '💻', 'System') +
-          '</div>' +
-          '</div>' +
-          '<div class="max-w-md w-full mx-auto my-6 solaris-pop-card rounded-3xl p-6 sm:p-7 bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-sky-800/70 shadow-xl space-y-5">' +
-          '<div class="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#fff5f7] dark:bg-[#23141b] border border-pink-200 dark:border-pink-800/70">' +
-          '<div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#fffbeb] to-[#fef08a] border-2 border-[#facc15] flex items-center justify-center shrink-0">' +
-          renderAbbyMascotSvg('happy', 'w-12 h-12', false) +
-          '</div>' +
-          '<div class="space-y-0.5">' +
-          '<div class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">CAMPUS SECURITY CHECKPOINT</div>' +
-          '<p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-snug">Halt! Sign in to verify your Student ID before entering Second Solaris School!</p>' +
-          '</div>' +
-          '</div>' +
-          '<div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">' +
-          '<button type="button" data-gate-mode="signin" class="tactile-btn py-1.5 rounded-xl text-xs font-extrabold ' + (gateAuthMode === 'signin' ? 'bg-[#0284c7] text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300') + '">Sign In</button>' +
-          '<button type="button" data-gate-mode="signup" class="tactile-btn py-1.5 rounded-xl text-xs font-extrabold ' + (gateAuthMode === 'signup' ? 'bg-[#0284c7] text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300') + '">Sign Up</button>' +
-          '<button type="button" data-gate-mode="passcode" class="tactile-btn py-1.5 rounded-xl text-xs font-extrabold ' + (gateAuthMode === 'passcode' ? 'bg-[#0284c7] text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300') + '">Passcode</button>' +
-          '</div>' +
-          (gateErrorMsg
-            ? '<div class="p-3 rounded-xl bg-rose-500/15 border border-rose-400/50 text-rose-700 dark:text-rose-300 text-xs font-bold">' + escapeHtml(gateErrorMsg) + '</div>'
-            : '') +
-          (gateAuthMode === 'passcode'
-            ? '<form id="form-gate-passcode" class="space-y-3">' +
-              '<div>' +
-              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">' + (hasSavedPasscode ? 'Enter Your Campus Passcode' : 'Create Offline Campus Passcode') + '</label>' +
-              '<input id="gate-passcode" type="password" placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-mono" />' +
-              '</div>' +
-              '<button type="submit" class="tactile-btn w-full py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-slate-950 font-extrabold text-xs shadow-2xs">' +
-              (hasSavedPasscode ? '🔓 Unlock Campus Hub' : '🔐 Set Passcode & Enter') +
-              '</button>' +
-              '</form>'
-            : '<form id="form-gate-email" class="space-y-3">' +
-              '<div>' +
-              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Email Address</label>' +
-              '<input id="gate-email" type="email" autocomplete="email" placeholder="shibu@solaris.edu" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm" />' +
-              '</div>' +
-              '<div>' +
-              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Password</label>' +
-              '<input id="gate-password" type="password" autocomplete="' + (gateAuthMode === 'signup' ? 'new-password' : 'current-password') + '" placeholder="Min. 6 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm" />' +
-              '</div>' +
-              '<button type="submit" ' + (gateBusy ? 'disabled' : '') + ' class="tactile-btn w-full py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold text-xs shadow-2xs disabled:opacity-60">' +
-              (gateBusy ? 'Verifying...' : gateAuthMode === 'signup' ? '✨ Create Account & Enter' : '🚀 Sign In to Campus Hub') +
-              '</button>' +
-              '</form>') +
-          '<div class="relative flex items-center justify-center">' +
-          '<div class="border-t border-slate-200 dark:border-slate-800 w-full"></div>' +
-          '<span class="px-3 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold uppercase text-slate-400">OR CLOUD SYNC</span>' +
-          '<div class="border-t border-slate-200 dark:border-slate-800 w-full"></div>' +
-          '</div>' +
-          '<button type="button" id="btn-gate-google" ' + (gateBusy ? 'disabled' : '') + ' class="tactile-btn w-full py-2.5 rounded-xl bg-[#facc15] hover:bg-[#fde047] text-slate-950 font-extrabold text-xs shadow-2xs flex items-center justify-center gap-2 disabled:opacity-60">' +
-          '<span>🌐</span><span>Continue with Google Account</span>' +
-          '</button>' +
-          '<p class="text-[11px] text-center text-slate-500 dark:text-slate-400">Cloud Sync Status: <span class="font-mono font-bold text-[#0284c7] dark:text-sky-400">' + escapeHtml(fbStatus) + '</span></p>' +
-          '</div>' +
-          renderCautionFooterHtml() +
-          '</div>'
-        );
-      }
-
-      function bindAuthGateEvents() {
-        document.querySelectorAll('[data-theme-mode]').forEach((btn) => {
-          btn.onclick = (ev) => {
-            state.themeMode = btn.getAttribute('data-theme-mode');
-            persistState(false);
-            showToast('Theme: ' + state.themeMode.toUpperCase(), state.themeMode === 'dark' ? '🌙' : '☀️', ev);
-            render();
-          };
-        });
-        document.querySelectorAll('[data-gate-mode]').forEach((btn) => {
-          btn.onclick = () => {
-            gateAuthMode = btn.getAttribute('data-gate-mode');
-            gateErrorMsg = '';
-            render();
-          };
-        });
-        const formEmail = document.getElementById('form-gate-email');
-        if (formEmail) formEmail.onsubmit = handleEmailAuthSubmit;
-        const formPass = document.getElementById('form-gate-passcode');
-        if (formPass) formPass.onsubmit = handleLocalPasscodeSubmit;
-        const btnGateGoogle = document.getElementById('btn-gate-google');
-        if (btnGateGoogle) btnGateGoogle.onclick = handleGoogleSignIn;
       }
 
       // =========================================================================
@@ -1856,8 +1973,8 @@
           'PERSONAL DEVELOPER NOTICE • INSPIRED BY WUTHERING WAVES V3.8 “SECOND SOLARIS SCHOOL”' +
           '</div>' +
           '<p class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 max-w-3xl mx-auto leading-relaxed">' +
-          '<strong>Personal Use Only:</strong> This planner is built exclusively for my own personal accountability and daily self-discipline—not for public distribution. ' +
-          'Inspired by the <em>Wuthering Waves</em> Version 3.8 event <strong>“Second Solaris School”</strong>, this AI-assisted web hub was created so I can stay responsible with my life and studies while having a cozy world to look forward to every day.' +
+          '<strong>Personal Use Only:</strong> This planner is built exclusively for personal accountability and daily self-discipline—not for public distribution. ' +
+          'Inspired by the <em>Wuthering Waves</em> Version 3.8 event <strong>“Second Solaris School”</strong>, this AI-assisted web hub was created to help stay responsible with life and studies while having a cozy world to look forward to every day.' +
           '</p>' +
           '</div>' +
           '</footer>'
@@ -1868,6 +1985,51 @@
       // EVENT BINDINGS
       // =========================================================================
       function bindEvents() {
+        // New Student Onboarding Modal Events
+        const onboardPfpFile = document.getElementById('onboard-pfp-file');
+        if (onboardPfpFile) {
+          onboardPfpFile.onchange = (ev) => {
+            const file = ev.target.files && ev.target.files[0];
+            if (!file) return;
+            compressImageFileToDataUrl(file, (dataUrl) => {
+              onboardingPfpUrl = dataUrl;
+              render();
+            });
+          };
+        }
+        const onboardPfpUrlInput = document.getElementById('onboard-pfp-url');
+        if (onboardPfpUrlInput) {
+          onboardPfpUrlInput.oninput = () => {
+            onboardingPfpUrl = onboardPfpUrlInput.value.trim();
+          };
+        }
+        const formOnboarding = document.getElementById('form-student-onboarding');
+        if (formOnboarding) {
+          formOnboarding.onsubmit = (ev) => {
+            ev.preventDefault();
+            state.profile.name = (document.getElementById('onboard-name')?.value || 'Student').trim();
+            state.profile.major = (document.getElementById('onboard-major')?.value || 'General Studies').trim();
+            state.profile.affiliations = (document.getElementById('onboard-affil')?.value || 'Campus Club').trim();
+            state.profile.goals = (document.getElementById('onboard-goals')?.value || 'Stay consistent with daily study habits').trim();
+            state.profile.targets = (document.getElementById('onboard-targets')?.value || 'Complete weekly tasks on time').trim();
+            state.profile.dream = (document.getElementById('onboard-dream')?.value || 'Build a life I am proud of').trim();
+            if (onboardingPfpUrl) {
+              state.profile.pfpUrl = onboardingPfpUrl;
+            }
+            showOnboardingModal = false;
+            abbyChatHistory = [
+              {
+                sender: 'abby',
+                text: 'Yahallo, ' + state.profile.name + '! Your Student ID is officially registered. Ready to tackle your first study block?'
+              }
+            ];
+            persistState(true);
+            setTemporaryAbbyMood('happy', 2600);
+            showToast('Welcome to Second Solaris School, ' + state.profile.name + '!', '🎓', ev);
+            render();
+          };
+        }
+
         // Navigation Tabs
         document.querySelectorAll('[data-nav-tab]').forEach((btn) => {
           btn.onclick = (ev) => {
@@ -1906,7 +2068,7 @@
         if (btnOpenSync) btnOpenSync.onclick = () => { activeModal = 'sync'; render(); };
 
         const btnHeaderSignOut = document.getElementById('btn-header-signout');
-        if (btnHeaderSignOut) btnHeaderSignOut.onclick = handleGoogleSignOut;
+        if (btnHeaderSignOut) btnHeaderSignOut.onclick = handleSignOut;
 
         const btnOpenAbby = document.getElementById('btn-open-abby');
         if (btnOpenAbby) btnOpenAbby.onclick = () => { abbyDrawerOpen = !abbyDrawerOpen; render(); };
@@ -1918,7 +2080,7 @@
             abbySquishActive = true;
             setTemporaryAbbyMood('pat', 1800);
             const patReplies = [
-              'Ehehe~ Thanks for the headpat, ' + (state.profile.name || 'Shibu') + '! Stay hydrated!',
+              'Ehehe~ Thanks for the headpat, ' + (state.profile.name || 'Student') + '! Stay hydrated!',
               'Purr~ Resonance boosted! Ready to crush the next block!',
               'Yahallo! Pat received—your focus aura just went up!'
             ];
@@ -2138,8 +2300,8 @@
         const btnSaveProf = document.getElementById('btn-save-profile');
         if (btnSaveProf) {
           btnSaveProf.onclick = (ev) => {
-            state.profile.name = (document.getElementById('input-prof-name')?.value || 'Shibu').trim();
-            state.profile.major = (document.getElementById('input-prof-major')?.value || 'Civil Engineering').trim();
+            state.profile.name = (document.getElementById('input-prof-name')?.value || 'Student').trim();
+            state.profile.major = (document.getElementById('input-prof-major')?.value || 'General Studies').trim();
             if (draftPfpUrl !== null) {
               state.profile.pfpUrl = draftPfpUrl;
             }
@@ -2219,11 +2381,8 @@
           };
         }
 
-        const btnGSignIn = document.getElementById('btn-google-signin');
-        if (btnGSignIn) btnGSignIn.onclick = handleGoogleSignIn;
-
         const btnGSignOut = document.getElementById('btn-google-signout');
-        if (btnGSignOut) btnGSignOut.onclick = handleGoogleSignOut;
+        if (btnGSignOut) btnGSignOut.onclick = handleSignOut;
 
         // Binder Add/Delete
         const formAddAg = document.getElementById('form-add-agenda');
@@ -2266,7 +2425,7 @@
           btnSaveGcal.onclick = (ev) => {
             let raw = (document.getElementById('inp-gcal-url')?.value || '').trim();
             if (raw && !raw.startsWith('http')) {
-              raw = 'https://calendar.google.com/calendar/embed?src=' + encodeURIComponent(raw) + '&ctz=Asia%2FJakarta';
+              raw = 'https://calendar.google.com/calendar/embed?src=' + encodeURIComponent(raw) + '&ctz=UTC';
             }
             if (raw) {
               state.gcalEmbedUrl = raw;
@@ -2284,7 +2443,7 @@
             if (!task) return;
             task.gcalSynced = true;
             persistState(true);
-            const dateCompact = (task.dueDate || '2026-12-05').replace(/-/g, '');
+            const dateCompact = (task.dueDate || '2026-12-08').replace(/-/g, '');
             const url =
               'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' +
               encodeURIComponent('[' + task.course + '] ' + task.title) +
@@ -2315,7 +2474,7 @@
             ev.preventDefault();
             const title = document.getElementById('inp-as-title').value.trim();
             const course = document.getElementById('inp-as-course').value.trim() || 'Course';
-            const dueDate = document.getElementById('inp-as-date').value || '2026-12-05';
+            const dueDate = document.getElementById('inp-as-date').value || '2026-12-08';
             if (!title) return;
             state.assignments.unshift({
               id: 'as-' + Date.now(),
@@ -2448,7 +2607,7 @@
               state.timer.totalSeconds = 300;
               state.timer.remainingSeconds = 300;
               state.timer.running = true;
-              abbyChatHistory.push({ sender: 'abby', text: '5-Minute Spark timer is running! Just focus on one formula or paragraph right now—I’m cheering you on!' });
+              abbyChatHistory.push({ sender: 'abby', text: '5-Minute Spark timer is running! Just focus on one task or paragraph right now—I’m cheering you on!' });
               persistState(false);
             } else if (action === 'checkin') {
               const pending = state.assignments.filter((a) => !a.done).length;
@@ -2475,8 +2634,8 @@
             let reply = 'Got it, ' + state.profile.name + '! Take it one block at a time—want me to start a 5-minute Spark timer or open Konbini Mart?';
             if (lower.includes('tired') || lower.includes('fatigue') || lower.includes('sleep')) {
               reply = 'Your Fatigue is at ' + state.fatigue + '%. Take a 15-minute reset or grab Steam Lavender Eye Mask in Konbini Mart so you don’t burn out!';
-            } else if (lower.includes('mext') || lower.includes('study') || lower.includes('exam')) {
-              reply = 'MEXT & Civil Engineering won’t conquer themselves! Let’s lock in a 25-minute Focus session—every point in Knowledge and Thinking counts.';
+            } else if (lower.includes('study') || lower.includes('exam') || lower.includes('goal')) {
+              reply = 'Your ' + state.profile.major + ' goals won’t conquer themselves! Let’s lock in a 25-minute Focus session—every point in Knowledge and Thinking counts.';
             }
             abbyChatHistory.push({ sender: 'abby', text: reply });
             render();
