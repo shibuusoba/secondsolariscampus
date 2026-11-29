@@ -1,0 +1,2877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Second Solaris School Planner</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono & Cinzel -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <!-- React 18 UMD (Pure ES6+ React.createElement, Zero Babel) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Firebase Compat SDKs for Google Account Sync -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            display: ['Cinzel', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    /* Subtle dot-grid paper backdrop matching Second Coming of Solaris UI */
+    .solaris-bg-grid {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .dark .solaris-bg-grid {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    /* Wider Top-Left Tactical Date HUD Pill */
+    .solaris-date-pill {
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    }
+    /* 5-Ring Binder Holes */
+    .binder-hole {
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    /* Thin Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(245, 158, 11, 0.65);
+    }
+    @keyframes podcastEqualizer {
+      0%, 100% { transform: scaleY(0.4); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      animation: podcastEqualizer 1.15s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#f8f6f0] text-slate-900 dark:bg-[#0b101b] dark:text-slate-100 solaris-bg-grid antialiased selection:bg-amber-400/30">
+  <div id="root"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const e = React.createElement;
+      const { useState, useEffect, useRef } = React;
+
+      // =========================================================================
+      // 1. STORAGE KEYS & DEFAULT STATE
+      // =========================================================================
+      const STORAGE_KEY = 'second_solaris_school_planner_v4';
+      const FIREBASE_CFG_KEY = 'second_solaris_firebase_cfg_v4';
+      const GEMINI_KEY_STORAGE = 'second_solaris_gemini_key_v4';
+
+      const DAYS_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const DAY_FULL_MAP = {
+        Mon: 'MONDAY',
+        Tue: 'TUESDAY',
+        Wed: 'WEDNESDAY',
+        Thu: 'THURSDAY',
+        Fri: 'FRIDAY',
+        Sat: 'SATURDAY',
+        Sun: 'SUNDAY'
+      };
+
+      const DEFAULT_PODCAST_QUOTES = [
+        {
+          id: 'pq-1',
+          quote: 'Even if the road ahead is unwritten in the stars, hold the torch steady—every quiet step before dawn lights the path you chose.',
+          speaker: 'Unwritten in the Stars (Pioneer Broadcast OST)',
+          tag: 'EP. 01 · Morning Frequency'
+        },
+        {
+          id: 'pq-2',
+          quote: 'Do not fear starting with five imperfect minutes. Momentum obeys the Rover who takes the first step.',
+          speaker: 'Yangyang · Field Correspondent',
+          tag: 'EP. 04 · Windborne Notes'
+        },
+        {
+          id: 'pq-3',
+          quote: 'Rest is not retreat; even the strongest Tacetite core requires recalibration before a major breakthrough.',
+          speaker: 'Baizhi · Huaxu Academy Research',
+          tag: 'EP. 09 · Tactical Recovery'
+        },
+        {
+          id: 'pq-4',
+          quote: 'Hey! As long as we tackle one block at a time—and grab snacks after—nothing on this schedule can stop us!',
+          speaker: 'Abby · Co-Host & Snack Inspector',
+          tag: 'EP. 12 · Late Night Broadcast'
+        }
+      ];
+
+      const DEFAULT_PARAMETERS = [
+        { id: 'popularity', label: 'Popularity', icon: '🔥', current: 1450, target: 2000, barColor: 'bg-orange-500' },
+        { id: 'knowledge', label: 'Knowledge', icon: '📘', current: 128, target: 200, barColor: 'bg-sky-500' },
+        { id: 'thinking', label: 'Thinking', icon: '💡', current: 124, target: 200, barColor: 'bg-amber-500' },
+        { id: 'aesthetics', label: 'Aesthetics', icon: '🎨', current: 72, target: 150, barColor: 'bg-purple-500' },
+        { id: 'physique', label: 'Physique', icon: '⚡', current: 78, target: 150, barColor: 'bg-emerald-500' }
+      ];
+
+      const DEFAULT_TIME_BLOCKS = [
+        { id: 'tb-1', day: 'Sun', start: '06:30', end: '07:30', title: 'COMMUTE FOCUS', subtitle: 'Audio Flashcards & Pioneer Podcast', type: 'commute', done: true },
+        { id: 'tb-2', day: 'Sun', start: '08:00', end: '11:00', title: 'UNI / LECTURES', subtitle: 'Core Engineering & Mechanics Module', type: 'study', done: false },
+        { id: 'tb-3', day: 'Sun', start: '13:00', end: '15:00', title: 'PROBLEM SET LAB', subtitle: 'Structural Calculations & Past Papers', type: 'study', done: false },
+        { id: 'tb-4', day: 'Sun', start: '16:30', end: '17:30', title: 'CAMPUS RUN & STRETCH', subtitle: 'Physique Conditioning', type: 'routine', done: false },
+        { id: 'tb-5', day: 'Sun', start: '20:00', end: '21:30', title: 'EVENING REVIEW & LOG', subtitle: 'Consolidate Notes + Prep Tomorrow', type: 'review', done: false },
+        { id: 'tb-6', day: 'Mon', start: '04:30', end: '05:30', title: 'DAWN IGNITION PROTOCOL', subtitle: 'Hydrate + 25m Priority Sprint', type: 'routine', done: false },
+        { id: 'tb-7', day: 'Mon', start: '07:00', end: '08:00', title: 'MORNING TRANSIT MISSION', subtitle: 'Listen to Lecture Recap', type: 'commute', done: false },
+        { id: 'tb-8', day: 'Mon', start: '08:30', end: '11:30', title: 'CIVIL ENGINEERING LECTURE', subtitle: 'Main Auditorium Hall B', type: 'study', done: false }
+      ];
+
+      const DEFAULT_BINDER_ITEMS = [
+        { id: 'bi-1', sheet: 'Weekday', day: 'Mon', time: '04:00', title: 'Early Wake-Up & Hydration Check', tag: 'Routine', done: true },
+        { id: 'bi-2', sheet: 'Weekday', day: 'Mon', time: '08:30', title: 'Structural Analysis Lecture Notes', tag: 'Academic', done: false },
+        { id: 'bi-3', sheet: 'Weekday', day: 'Wed', time: '14:00', title: 'Lab Calibration & Group Briefing', tag: 'Lab', done: false },
+        { id: 'bi-4', sheet: 'Weekday', day: 'Fri', time: '16:00', title: 'Weekly Boss Review & Binder Cleanup', tag: 'Review', done: false },
+        { id: 'bi-5', sheet: 'Weekend', day: 'Sat', time: '09:00', title: 'Deep Practice Set & Concept Mapping', tag: 'Focus', done: false },
+        { id: 'bi-6', sheet: 'Weekend', day: 'Sun', time: '10:00', title: 'Midterm Readiness Simulation', tag: 'Exam Prep', done: false }
+      ];
+
+      const DEFAULT_ASSIGNMENTS = [
+        { id: 'as-1', title: 'Complete Civil Engineering Problem Set #4', course: 'CE-302', due: 'Tomorrow', rewardBadges: 450, statBoost: 'Thinking', done: false },
+        { id: 'as-2', title: 'Summarize Midterm Formula Sheet (Ch. 1–4)', course: 'CE-301', due: 'Wed', rewardBadges: 350, statBoost: 'Knowledge', done: false },
+        { id: 'as-3', title: '25-Min Ignition Focus Block Without Phone', course: 'Habit Quest', due: 'Today', rewardBadges: 250, statBoost: 'Physique', done: false }
+      ];
+
+      const DEFAULT_JOURNAL = [
+        {
+          id: 'jn-1',
+          category: 'Daily Log',
+          title: 'Solaris Terminal Online',
+          content: 'Set up my Semester Assessment & Midterms Stage Goal. Keeping fatigue low by taking short breaks and using 5-minute ignition blocks when starting feels heavy.',
+          date: '11/29/2026'
+        },
+        {
+          id: 'jn-2',
+          category: 'Lecture Notes',
+          title: 'Key Equilibrium & Load Takeaways',
+          content: 'Always isolate free-body diagrams first before writing equilibrium equations. Double check units (kN vs N) before plugging into final expressions.',
+          date: '11/28/2026'
+        },
+        {
+          id: 'jn-3',
+          category: 'Resonance Thoughts',
+          title: 'Consistency Over Perfection',
+          content: 'Even on low-energy evenings, clearing one small 5-minute block keeps the streak alive and builds real momentum.',
+          date: '11/27/2026'
+        }
+      ];
+
+      const DEFAULT_STORE_ITEMS = [
+        { id: 'st-1', name: 'Hot Cup Ramen Ration', cost: 400, fatigueDrop: 12, icon: '🍜', desc: 'Abby-approved warm noodle recovery boost.' },
+        { id: 'st-2', name: 'Iced Uji Matcha Latte', cost: 550, fatigueDrop: 15, icon: '🍵', desc: 'Crisp focus refresher for late study blocks.' },
+        { id: 'st-3', name: '45-Min Wuthering Waves Pass', cost: 900, fatigueDrop: 20, icon: '🎮', desc: 'Guilt-free Solaris exploration & dailies.' },
+        { id: 'st-4', name: 'Me Time & Early Sleep Voucher', cost: 1200, fatigueDrop: 30, icon: '🛌', desc: 'Complete fatigue reset & full recharge.' }
+      ];
+
+      const DEFAULT_STATE = {
+        theme: 'light', // 'light' | 'dark' | 'system'
+        fatigue: 24,
+        badges: 15300,
+        streak: 4,
+        selectedDay: 'Sun',
+        stageGoal: {
+          title: 'Semester Assessment & Midterms',
+          dueDate: '2026-12-07',
+          readiness: 48
+        },
+        profile: {
+          name: 'Shibu',
+          major: 'Civil Engineering',
+          studentId: 'SOL-2026-089',
+          campus: 'Startorch Academy · Second Solaris',
+          motto: 'Steady steps before dawn.'
+        },
+        parameters: DEFAULT_PARAMETERS,
+        podcastQuotes: DEFAULT_PODCAST_QUOTES,
+        activeQuoteIndex: 0,
+        abbyLineIndex: 0,
+        timeBlocks: DEFAULT_TIME_BLOCKS,
+        binderItems: DEFAULT_BINDER_ITEMS,
+        assignments: DEFAULT_ASSIGNMENTS,
+        journalEntries: DEFAULT_JOURNAL,
+        storeItems: DEFAULT_STORE_ITEMS,
+        abbyChatHistory: [
+          {
+            id: 'init-1',
+            sender: 'abby',
+            text: 'Yo Shibu! Abby online and tuned into your Second Solaris terminal! Ask me what’s next on your agenda, check your Fatigue & Rank stats, or say "Add task: Review Ch. 3"!',
+            time: 'Now'
+          }
+        ],
+        lastUpdated: Date.now()
+      };
+
+      // =========================================================================
+      // 2. RANK CALCULATION & ABBY DIALOGUE / AI HELPERS
+      // =========================================================================
+      function computeRankLetter(current, target) {
+        const ratio = target > 0 ? current / target : 0;
+        if (ratio >= 0.9) return { letter: 'S', cls: 'bg-amber-500 text-white' };
+        if (ratio >= 0.75) return { letter: 'A', cls: 'bg-rose-500 text-white' };
+        if (ratio >= 0.6) return { letter: 'B', cls: 'bg-orange-500 text-white' };
+        if (ratio >= 0.45) return { letter: 'C', cls: 'bg-emerald-500 text-white' };
+        return { letter: 'D', cls: 'bg-purple-500 text-white' };
+      }
+
+      function getAbbyRealityLines(state) {
+        const hour = new Date().getHours();
+        const isLate = hour >= 22 || hour < 4;
+        const firstName = state.profile.name || 'Shibu';
+        const lines = [
+          isLate
+            ? `Whoa, hold everything, ${firstName}! Your Fatigue is at ${state.fatigue}% and it is past 10 PM! Even my stomach is growling in protest—hit the Convenience Mart in your Backpack for a cup ramen or iced matcha right now!`
+            : `Heads up, ${firstName}! Your Fatigue is sitting at ${state.fatigue}% with ${state.badges.toLocaleString()} Badges ready. Keep your pace steady and grab a snack from the School Store if your focus dips!`,
+          `Stage Goal check: "${state.stageGoal.title}" is at ${state.stageGoal.readiness}% Readiness (Due ${state.stageGoal.dueDate}). Knock out one time block today and we’ll push that gauge past the next milestone!`,
+          `Look at your Student Parameters—Knowledge is at ${state.parameters[1]?.current || 128}/${state.parameters[1]?.target || 200}! Finish a quick assignment or 5-minute ignition sprint to level up your rank badge!`,
+          `Hey ${firstName}, remember: you don’t have to clear the whole mountain in one jump. Five focused minutes right now beats zero—and after that, Konbini Mart snacks are totally on the table!`
+        ];
+        return lines;
+      }
+
+      function generateLocalAbbyReply(inputText, state, helpers) {
+        const raw = inputText.trim();
+        const lower = raw.toLowerCase();
+        const name = state.profile.name || 'Shibu';
+
+        // Command: Add task / assignment
+        const addTaskMatch = raw.match(/^(?:add\s+(?:task|assignment|quest)\s*[:\-]?\s*)(.+)$/i);
+        if (addTaskMatch && addTaskMatch[1]) {
+          const title = addTaskMatch[1].trim();
+          helpers.addAssignment(title);
+          return `Roger that, ${name}! I added "${title}" to your Assignments list (+300 Badges reward). Let’s crush it!`;
+        }
+
+        // Command: Add quote to Pioneer Podcast
+        const addQuoteMatch = raw.match(/^(?:add\s+quote\s*[:\-]?\s*)(.+)$/i);
+        if (addQuoteMatch && addQuoteMatch[1]) {
+          const parts = addQuoteMatch[1].split(' - ');
+          const qText = parts[0].trim();
+          const qSpeaker = parts[1] ? parts[1].trim() : name;
+          helpers.addQuote(qText, qSpeaker);
+          return `Broadcast updated! Added "${qText}" — ${qSpeaker} right into Pioneer Podcast!`;
+        }
+
+        // Command: Start 5m Timer
+        if (lower.includes('timer') || lower.includes('5m') || lower.includes('5 min') || lower.includes('ignition')) {
+          helpers.startIgnitionTimer('Abby 5-Min Ignition');
+          return `Firing up the 5-Minute Ignition Timer! Give me five focused minutes right now—no overthinking, just start!`;
+        }
+
+        // Query: Schedule / Next / Agenda
+        if (lower.includes('next') || lower.includes('schedule') || lower.includes('agenda') || lower.includes('block')) {
+          const dayBlocks = state.timeBlocks.filter((b) => b.day === state.selectedDay);
+          const nextBlock = dayBlocks.find((b) => !b.done) || dayBlocks[0];
+          if (nextBlock) {
+            return `On ${state.selectedDay}'s Time-Blocked Agenda, your next block is "${nextBlock.title}" (${nextBlock.start}–${nextBlock.end})${nextBlock.subtitle ? ' — ' + nextBlock.subtitle : ''}. Want me to launch a 5m Ignition Timer for it?`;
+          }
+          return `${state.selectedDay}'s agenda is open right now! You can add a block in Time Calendar or tackle one of your ${state.assignments.filter((a) => !a.done).length} pending assignments.`;
+        }
+
+        // Query: Fatigue / Store / Badges
+        if (lower.includes('fatigue') || lower.includes('tired') || lower.includes('store') || lower.includes('badge')) {
+          return `Your Fatigue is at ${state.fatigue}% and you’ve got ${state.badges.toLocaleString()} Badges saved up! If you’re feeling drained, open the School Store (Konbini Mart) for a Hot Cup Ramen (-12% Fatigue) or Iced Uji Matcha (-15% Fatigue)!`;
+        }
+
+        // Query: Tasks / Assignments
+        if (lower.includes('task') || lower.includes('assignment') || lower.includes('homework') || lower.includes('left')) {
+          const pending = state.assignments.filter((a) => !a.done);
+          if (pending.length === 0) {
+            return `Zero pending assignments left! You cleared the board, ${name}—time to celebrate at the School Store!`;
+          }
+          const summary = pending.slice(0, 3).map((a) => `• ${a.title} (+${a.rewardBadges} Badges)`).join('\n');
+          return `You’ve got ${pending.length} assignment(s) queued:\n${summary}`;
+        }
+
+        // Query: Parameters / Rank / Stage Goal
+        if (lower.includes('rank') || lower.includes('param') || lower.includes('stat') || lower.includes('goal')) {
+          const statsLine = state.parameters
+            .map((p) => `${p.label}: ${p.current}/${p.target} (${computeRankLetter(p.current, p.target).letter})`)
+            .join(' · ');
+          return `Stage Goal "${state.stageGoal.title}" is at ${state.stageGoal.readiness}% Readiness (Due ${state.stageGoal.dueDate}).\nParameters: ${statsLine}`;
+        }
+
+        return `I’m right here with you, ${name}! Try asking:\n• "What's next on my agenda?"\n• "How's my fatigue & badges?"\n• "Check my rank parameters"\n• "Add task: Finish lab report"\n• "Start 5m timer"\n(You can also paste a free Gemini API key in my ⚙️ AI Key tab for full conversational AI!)`;
+      }
+
+      async function queryGeminiAbby(userPrompt, state, apiKey) {
+        const pending = state.assignments.filter((a) => !a.done).map((a) => a.title).join(', ') || 'None';
+        const agenda = state.timeBlocks
+          .filter((b) => b.day === state.selectedDay)
+          .map((b) => `${b.start}-${b.end} ${b.title}`)
+          .join('; ');
+        const params = state.parameters.map((p) => `${p.label} ${p.current}/${p.target}`).join(', ');
+
+        const sys =
+          `You are Abby, the playful, fiercely loyal, snack-loving floating companion from Wuthering Waves, assisting ${state.profile.name} (${state.profile.major}) inside "Second Solaris School Planner". ` +
+          `Keep replies warm, concise (2-4 sentences), encouraging, and in character. ` +
+          `Live Context -> Fatigue: ${state.fatigue}%, Badges: ${state.badges}, Streak: ${state.streak} days, ` +
+          `Stage Goal: "${state.stageGoal.title}" (${state.stageGoal.readiness}% readiness, due ${state.stageGoal.dueDate}), ` +
+          `Parameters: [${params}], ${state.selectedDay} Agenda: [${agenda}], Pending Assignments: [${pending}].`;
+
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sys }] },
+              contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
+            })
+          }
+        );
+        if (!res.ok) throw new Error('Gemini API error');
+        const json = await res.json();
+        return json?.candidates?.[0]?.content?.parts?.[0]?.text || 'My frequency blipped—try asking again!';
+      }
+
+      // =========================================================================
+      // 3. CLASSIC ABBY SQUARE BADGE AVATAR (MATCHING SCREENSHOT)
+      // =========================================================================
+      function AbbySquareBadge({ size = 54, thinking = false }) {
+        return e(
+          'div',
+          {
+            style: { width: size + 'px', height: size + 'px' },
+            className:
+              'shrink-0 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-300 dark:border-amber-500/50 shadow-xs flex items-center justify-center p-1 select-none'
+          },
+          e(
+            'svg',
+            { viewBox: '0 0 64 64', className: 'w-full h-full' },
+            // Little Wing Ears
+            e('path', { d: 'M12 16 L22 22 L14 28 Z', fill: '#fde68a', stroke: '#f59e0b', strokeWidth: '2' }),
+            e('path', { d: 'M52 16 L42 22 L50 28 Z', fill: '#fde68a', stroke: '#f59e0b', strokeWidth: '2' }),
+            // Square-Rounded Plush Head
+            e('rect', {
+              x: 13,
+              y: 16,
+              width: 38,
+              height: 36,
+              rx: 12,
+              fill: '#fffbeb',
+              stroke: '#fbbf24',
+              strokeWidth: '2.5'
+            }),
+            // Forehead Diamond Crest
+            e('polygon', { points: '32,19 35,24 32,28 29,24', fill: '#38bdf8' }),
+            // Eyes
+            thinking
+              ? e(
+                  'g',
+                  null,
+                  e('circle', { cx: 24, cy: 34, r: 3, fill: '#1e293b' }),
+                  e('circle', { cx: 40, cy: 32, r: 3, fill: '#1e293b' })
+                )
+              : e(
+                  'g',
+                  null,
+                  e('circle', { cx: 24, cy: 34, r: 3.2, fill: '#1e293b' }),
+                  e('circle', { cx: 40, cy: 34, r: 3.2, fill: '#1e293b' }),
+                  e('circle', { cx: 25, cy: 33, r: 1.1, fill: '#ffffff' }),
+                  e('circle', { cx: 41, cy: 33, r: 1.1, fill: '#ffffff' })
+                ),
+            // Rosy Cheeks
+            e('ellipse', { cx: 19, cy: 39, rx: 3, ry: 1.8, fill: '#fda4af', opacity: '0.8' }),
+            e('ellipse', { cx: 45, cy: 39, rx: 3, ry: 1.8, fill: '#fda4af', opacity: '0.8' }),
+            // Cute Cat/Abby Mouth
+            e('path', {
+              d: 'M27 41 Q29.5 44 32 41 Q34.5 44 37 41',
+              fill: 'none',
+              stroke: '#1e293b',
+              strokeWidth: '2.2',
+              strokeLinecap: 'round'
+            })
+          )
+        );
+      }
+
+      // =========================================================================
+      // 4. MAIN APPLICATION
+      // =========================================================================
+      function App() {
+        const [state, setState] = useState(() => {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return DEFAULT_STATE;
+            const parsed = JSON.parse(raw);
+            return {
+              ...DEFAULT_STATE,
+              ...parsed,
+              stageGoal: { ...DEFAULT_STATE.stageGoal, ...(parsed.stageGoal || {}) },
+              profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
+              parameters: Array.isArray(parsed.parameters) && parsed.parameters.length ? parsed.parameters : DEFAULT_PARAMETERS,
+              podcastQuotes: Array.isArray(parsed.podcastQuotes) && parsed.podcastQuotes.length ? parsed.podcastQuotes : DEFAULT_PODCAST_QUOTES
+            };
+          } catch (err) {
+            return DEFAULT_STATE;
+          }
+        });
+
+        const [activeTab, setActiveTab] = useState('hub'); // 'hub' | 'binder' | 'calendar' | 'assignments' | 'journal'
+        const [toast, setToast] = useState(null);
+        const [clockNow, setClockNow] = useState(() => new Date());
+
+        useEffect(() => {
+          const t = setInterval(() => setClockNow(new Date()), 30000);
+          return () => clearInterval(t);
+        }, []);
+
+        // Theme Engine (Light / Dark / System)
+        useEffect(() => {
+          const root = document.documentElement;
+          const syncTheme = () => {
+            if (state.theme === 'dark') root.classList.add('dark');
+            else if (state.theme === 'light') root.classList.remove('dark');
+            else {
+              const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+              root.classList.toggle('dark', isDark);
+            }
+          };
+          syncTheme();
+          if (state.theme === 'system' && window.matchMedia) {
+            const mq = window.matchMedia('(prefers-color-scheme: dark)');
+            mq.addEventListener('change', syncTheme);
+            return () => mq.removeEventListener('change', syncTheme);
+          }
+        }, [state.theme]);
+
+        // Persist State
+        useEffect(() => {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (err) {}
+        }, [state]);
+
+        const notify = (msg) => {
+          setToast(msg);
+          setTimeout(() => setToast((p) => (p === msg ? null : p)), 3000);
+        };
+
+        // Modals & Drawers
+        const [storeModalOpen, setStoreModalOpen] = useState(false);
+        const [profileModalOpen, setProfileModalOpen] = useState(false);
+        const [syncModalOpen, setSyncModalOpen] = useState(false);
+        const [abbyDrawerOpen, setAbbyDrawerOpen] = useState(false);
+        const [targetsModalOpen, setTargetsModalOpen] = useState(false);
+        const [goalModalOpen, setGoalModalOpen] = useState(false);
+        const [podcastModalOpen, setPodcastModalOpen] = useState(false);
+
+        // 5-Minute Ignition Timer State
+        const [timerModalOpen, setTimerModalOpen] = useState(false);
+        const [timerSeconds, setTimerSeconds] = useState(300);
+        const [timerRunning, setTimerRunning] = useState(false);
+        const [timerTitle, setTimerTitle] = useState('5-Minute Ignition Focus');
+
+        useEffect(() => {
+          if (!timerRunning) return;
+          const id = setInterval(() => {
+            setTimerSeconds((sec) => {
+              if (sec <= 1) {
+                setTimerRunning(false);
+                setState((s) => ({
+                  ...s,
+                  badges: s.badges + 200,
+                  lastUpdated: Date.now()
+                }));
+                notify('5-Minute Ignition Complete! +200 Resonance Badges!');
+                return 0;
+              }
+              return sec - 1;
+            });
+          }, 1000);
+          return () => clearInterval(id);
+        }, [timerRunning]);
+
+        const launchIgnitionTimer = (title = '5-Minute Ignition Focus') => {
+          setTimerTitle(title);
+          setTimerSeconds(300);
+          setTimerRunning(true);
+          setTimerModalOpen(true);
+        };
+
+        // Pioneer Podcast Quote Modal Drafts
+        const [editingQuoteId, setEditingQuoteId] = useState(null);
+        const [quoteDraftText, setQuoteDraftText] = useState('');
+        const [quoteDraftSpeaker, setQuoteDraftSpeaker] = useState('');
+        const [quoteDraftTag, setQuoteDraftTag] = useState('');
+
+        const safeQuoteIdx = state.podcastQuotes.length ? state.activeQuoteIndex % state.podcastQuotes.length : 0;
+        const activeQuote = state.podcastQuotes[safeQuoteIdx] || DEFAULT_PODCAST_QUOTES[0];
+
+        const openAddQuote = () => {
+          setEditingQuoteId(null);
+          setQuoteDraftText('');
+          setQuoteDraftSpeaker('');
+          setQuoteDraftTag('Pioneer Broadcast');
+          setPodcastModalOpen(true);
+        };
+
+        const openEditQuote = (q) => {
+          setEditingQuoteId(q.id);
+          setQuoteDraftText(q.quote);
+          setQuoteDraftSpeaker(q.speaker);
+          setQuoteDraftTag(q.tag || '');
+          setPodcastModalOpen(true);
+        };
+
+        const saveQuote = () => {
+          if (!quoteDraftText.trim()) {
+            notify('Please enter a quote first.');
+            return;
+          }
+          const speakerClean = quoteDraftSpeaker.trim() || state.profile.name || 'Rover';
+          const tagClean = quoteDraftTag.trim() || 'Pioneer Broadcast';
+          setState((prev) => {
+            let nextList;
+            let nextIdx = prev.activeQuoteIndex;
+            if (editingQuoteId) {
+              nextList = prev.podcastQuotes.map((q) =>
+                q.id === editingQuoteId ? { ...q, quote: quoteDraftText.trim(), speaker: speakerClean, tag: tagClean } : q
+              );
+            } else {
+              nextList = [
+                ...prev.podcastQuotes,
+                { id: 'pq-' + Date.now(), quote: quoteDraftText.trim(), speaker: speakerClean, tag: tagClean }
+              ];
+              nextIdx = nextList.length - 1;
+            }
+            return { ...prev, podcastQuotes: nextList, activeQuoteIndex: nextIdx, lastUpdated: Date.now() };
+          });
+          setPodcastModalOpen(false);
+          notify(editingQuoteId ? 'Pioneer Podcast quote updated!' : 'New quote added to Pioneer Podcast!');
+        };
+
+        // Abby Personal AI Chat Drawer State
+        const [abbyInput, setAbbyInput] = useState('');
+        const [abbyThinking, setAbbyThinking] = useState(false);
+        const [abbyKeyPanel, setAbbyKeyPanel] = useState(false);
+        const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem(GEMINI_KEY_STORAGE) || '');
+        const abbyEndRef = useRef(null);
+
+        useEffect(() => {
+          if (abbyDrawerOpen && abbyEndRef.current) {
+            abbyEndRef.current.scrollIntoView({ behavior: 'smooth' });
+          }
+        }, [abbyDrawerOpen, state.abbyChatHistory, abbyThinking]);
+
+        const sendAbbyChat = async (overrideMsg) => {
+          const text = (overrideMsg !== undefined ? overrideMsg : abbyInput).trim();
+          if (!text) return;
+          setAbbyInput('');
+
+          const userMsg = {
+            id: 'u-' + Date.now(),
+            sender: 'user',
+            text,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          };
+          setState((s) => ({
+            ...s,
+            abbyChatHistory: [...s.abbyChatHistory.slice(-30), userMsg],
+            lastUpdated: Date.now()
+          }));
+
+          setAbbyThinking(true);
+          const helpers = {
+            addAssignment: (title) => {
+              setState((s) => ({
+                ...s,
+                assignments: [
+                  ...s.assignments,
+                  { id: 'as-' + Date.now(), title, course: 'Abby Quest', due: 'Today', rewardBadges: 300, statBoost: 'Knowledge', done: false }
+                ],
+                lastUpdated: Date.now()
+              }));
+            },
+            addQuote: (qText, qSpeaker) => {
+              setState((s) => {
+                const updated = [...s.podcastQuotes, { id: 'pq-' + Date.now(), quote: qText, speaker: qSpeaker, tag: 'Rover Broadcast' }];
+                return { ...s, podcastQuotes: updated, activeQuoteIndex: updated.length - 1, lastUpdated: Date.now() };
+              });
+            },
+            startIgnitionTimer: launchIgnitionTimer
+          };
+
+          try {
+            let reply = '';
+            const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+            const isCommand = /^(add\s+(task|assignment|quest|quote)|start\s+5m|timer)/i.test(text);
+            if (savedKey && !isCommand) {
+              reply = await queryGeminiAbby(text, state, savedKey);
+            } else {
+              await new Promise((r) => setTimeout(r, 280));
+              reply = generateLocalAbbyReply(text, state, helpers);
+            }
+            setState((s) => ({
+              ...s,
+              abbyChatHistory: [
+                ...s.abbyChatHistory.slice(-30),
+                {
+                  id: 'a-' + (Date.now() + 1),
+                  sender: 'abby',
+                  text: reply,
+                  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                }
+              ],
+              lastUpdated: Date.now()
+            }));
+          } catch (err) {
+            const fallback = generateLocalAbbyReply(text, state, helpers);
+            setState((s) => ({
+              ...s,
+              abbyChatHistory: [
+                ...s.abbyChatHistory.slice(-30),
+                {
+                  id: 'a-' + (Date.now() + 2),
+                  sender: 'abby',
+                  text: fallback,
+                  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                }
+              ],
+              lastUpdated: Date.now()
+            }));
+          } finally {
+            setAbbyThinking(false);
+          }
+        };
+
+        // Firebase Cloud Sync State
+        const [firebaseCfgStr, setFirebaseCfgStr] = useState(() => localStorage.getItem(FIREBASE_CFG_KEY) || '');
+        const [fbUser, setFbUser] = useState(null);
+        const [fbStatus, setFbStatus] = useState('Local Browser Storage');
+        const [syncCodeBox, setSyncCodeBox] = useState('');
+        const fbDbRef = useRef(null);
+        const remoteLock = useRef(false);
+
+        const connectFirebase = (rawCfg) => {
+          try {
+            if (!rawCfg || !rawCfg.trim()) return;
+            let cleaned = rawCfg.trim();
+            const i1 = cleaned.indexOf('{');
+            const i2 = cleaned.lastIndexOf('}');
+            if (i1 !== -1 && i2 !== -1) cleaned = cleaned.slice(i1, i2 + 1);
+            const cfg = Function('"use strict";return (' + cleaned + ')')();
+            if (!cfg.apiKey || !cfg.projectId) {
+              notify('Missing apiKey or projectId in Firebase config.');
+              return;
+            }
+            localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(cfg));
+            if (!window.firebase.apps.length) window.firebase.initializeApp(cfg);
+            const auth = window.firebase.auth();
+            const db = window.firebase.firestore();
+            fbDbRef.current = db;
+            setFbStatus('Firebase Ready · Sign In Below');
+
+            auth.onAuthStateChanged((user) => {
+              setFbUser(user);
+              if (user) {
+                setFbStatus(`Synced: ${user.email}`);
+                const docRef = db.collection('solaris_planners').doc(user.uid);
+                docRef.onSnapshot((snap) => {
+                  if (snap.exists && snap.data()?.payload) {
+                    const incoming = snap.data().payload;
+                    remoteLock.current = true;
+                    setState((prev) =>
+                      (incoming.lastUpdated || 0) > (prev.lastUpdated || 0) ? { ...DEFAULT_STATE, ...incoming } : prev
+                    );
+                    setTimeout(() => {
+                      remoteLock.current = false;
+                    }, 350);
+                  }
+                });
+              }
+            });
+          } catch (err) {
+            notify('Could not parse Firebase config.');
+          }
+        };
+
+        useEffect(() => {
+          const saved = localStorage.getItem(FIREBASE_CFG_KEY);
+          if (saved) connectFirebase(saved);
+        }, []);
+
+        useEffect(() => {
+          if (fbUser && fbDbRef.current && !remoteLock.current) {
+            const timer = setTimeout(() => {
+              fbDbRef.current
+                .collection('solaris_planners')
+                .doc(fbUser.uid)
+                .set({ payload: state, updatedAt: Date.now() }, { merge: true })
+                .catch(() => {});
+            }, 800);
+            return () => clearTimeout(timer);
+          }
+        }, [state, fbUser]);
+
+        // Tab Sub-Form States
+        const [binderSheetFilter, setBinderSheetFilter] = useState('All');
+        const [newBinderTitle, setNewBinderTitle] = useState('');
+        const [newBinderDay, setNewBinderDay] = useState('Mon');
+        const [newBinderTime, setNewBinderTime] = useState('08:00');
+
+        const [newBlockTitle, setNewBlockTitle] = useState('');
+        const [newBlockSub, setNewBlockSub] = useState('');
+        const [newBlockStart, setNewBlockStart] = useState('09:00');
+        const [newBlockEnd, setNewBlockEnd] = useState('10:30');
+        const [newBlockType, setNewBlockType] = useState('study');
+
+        const [newAssignTitle, setNewAssignTitle] = useState('');
+        const [newAssignCourse, setNewAssignCourse] = useState('CE-302');
+        const [newAssignDue, setNewAssignDue] = useState('Tomorrow');
+        const [newAssignStat, setNewAssignStat] = useState('Knowledge');
+
+        const [journalFilter, setJournalFilter] = useState('All');
+        const [journalCat, setJournalCat] = useState('Daily Log');
+        const [journalTitle, setJournalTitle] = useState('');
+        const [journalBody, setJournalBody] = useState('');
+
+        // =====================================================================
+        // TOP HUD HEADER (WIDER TOP-LEFT DATE PILL + NAV + SUB-HUD BAR)
+        // =====================================================================
+        const mm = String(clockNow.getMonth() + 1).padStart(2, '0');
+        const dd = String(clockNow.getDate()).padStart(2, '0');
+        const weekdayUpper = clockNow.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase();
+        const timeStr = clockNow.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const pendingAssignmentsCount = state.assignments.filter((a) => !a.done).length;
+
+        const renderTopHud = () =>
+          e(
+            'header',
+            {
+              className:
+                'sticky top-0 z-30 bg-[#f8f6f0]/95 dark:bg-[#0b101b]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 py-3'
+            },
+            e(
+              'div',
+              { className: 'max-w-7xl mx-auto space-y-2.5' },
+              // Row 1: Wider Top-Left Date Pill + Main Navigation Tabs
+              e(
+                'div',
+                { className: 'flex flex-wrap items-center gap-3' },
+                // WIDER HORIZONTAL TOP-LEFT DATE HUD PILL
+                e(
+                  'div',
+                  {
+                    className:
+                      'solaris-date-pill min-w-[235px] sm:min-w-[275px] px-4 py-2 bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-500 text-white shadow-sm flex items-center justify-between gap-3'
+                  },
+                  e(
+                    'div',
+                    { className: 'leading-tight' },
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-2 font-mono text-base font-extrabold tracking-tight' },
+                      e('span', null, `${mm}/${dd}`),
+                      e('span', { className: 'text-sky-100/70 text-xs' }, '//'),
+                      e('span', { className: 'text-xs font-bold tracking-wider' }, timeStr)
+                    ),
+                    e(
+                      'div',
+                      { className: 'text-[10px] font-mono font-bold tracking-[0.16em] text-sky-50 uppercase mt-0.5' },
+                      `${weekdayUpper} · SOLARIS`
+                    )
+                  ),
+                  e(
+                    'div',
+                    {
+                      className:
+                        'w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-sm shrink-0'
+                    },
+                    clockNow.getHours() >= 18 || clockNow.getHours() < 6 ? '🌙' : '☀️'
+                  )
+                ),
+
+                // Main Capsule Navigation Bar
+                e(
+                  'nav',
+                  {
+                    className:
+                      'flex items-center gap-1.5 overflow-x-auto bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 rounded-full p-1.5 shadow-2xs'
+                  },
+                  [
+                    { id: 'hub', label: 'Campus Hub', icon: '🏛️' },
+                    { id: 'binder', label: 'Binder Schedule', icon: '📓' },
+                    { id: 'calendar', label: 'Time Calendar', icon: '🗓️' },
+                    { id: 'assignments', label: 'Assignments', icon: '📝', badge: pendingAssignmentsCount },
+                    { id: 'journal', label: 'Academy Journal', icon: '✍️' }
+                  ].map((tab) =>
+                    e(
+                      'button',
+                      {
+                        key: tab.id,
+                        onClick: () => setActiveTab(tab.id),
+                        className:
+                          'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ' +
+                          (activeTab === tab.id
+                            ? 'bg-sky-600 text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800')
+                      },
+                      e('span', null, tab.icon),
+                      e('span', null, tab.label),
+                      tab.badge > 0 &&
+                        e(
+                          'span',
+                          {
+                            className:
+                              'ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-extrabold ' +
+                              (activeTab === tab.id ? 'bg-amber-400 text-slate-950' : 'bg-amber-400/90 text-slate-950')
+                          },
+                          tab.badge
+                        )
+                    )
+                  )
+                )
+              ),
+
+              // Row 2: Theme Switcher + Fatigue Pill + Badges Pill + Account & Sync + Abby AI Chat Trigger
+              e(
+                'div',
+                { className: 'flex flex-wrap items-center gap-2' },
+                // Theme Switcher
+                e(
+                  'div',
+                  {
+                    className:
+                      'flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1 text-xs font-bold'
+                  },
+                  [
+                    { id: 'light', label: 'Light', icon: '☀️' },
+                    { id: 'dark', label: 'Dark', icon: '🌙' },
+                    { id: 'system', label: 'System', icon: '💻' }
+                  ].map((m) =>
+                    e(
+                      'button',
+                      {
+                        key: m.id,
+                        onClick: () => setState((s) => ({ ...s, theme: m.id })),
+                        className:
+                          'flex items-center gap-1 px-2.5 py-1 rounded-full transition ' +
+                          (state.theme === m.id
+                            ? 'bg-amber-400 text-slate-950 shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white')
+                      },
+                      e('span', null, m.icon),
+                      e('span', null, m.label)
+                    )
+                  )
+                ),
+
+                // Fatigue % Pill
+                e(
+                  'button',
+                  {
+                    onClick: () => setStoreModalOpen(true),
+                    title: 'Click to open School Store & reduce Fatigue',
+                    className:
+                      'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 text-xs font-bold text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                  },
+                  e('span', null, state.fatigue > 60 ? '😵‍💫' : '😊'),
+                  e('span', null, `Fatigue ${state.fatigue}%`)
+                ),
+
+                // Resonance Badges Pill
+                e(
+                  'button',
+                  {
+                    onClick: () => setStoreModalOpen(true),
+                    className:
+                      'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-600/50 text-xs font-mono font-extrabold text-amber-800 dark:text-amber-300 shadow-2xs'
+                  },
+                  e('span', null, '🪙'),
+                  e('span', null, state.badges.toLocaleString())
+                ),
+
+                // Account & Sync Pill
+                e(
+                  'button',
+                  {
+                    onClick: () => setSyncModalOpen(true),
+                    className:
+                      'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800/70 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-800 transition'
+                  },
+                  e('span', null, fbUser ? '🟢' : '☁️'),
+                  e('span', null, fbUser ? 'Google Synced' : 'Account & Sync')
+                ),
+
+                // Abby AI Personal Chat Assistant Trigger
+                e(
+                  'button',
+                  {
+                    onClick: () => setAbbyDrawerOpen(true),
+                    className:
+                      'ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold text-xs shadow-xs transition'
+                  },
+                  e('span', null, '✦'),
+                  e('span', null, 'Chat with Abby AI')
+                )
+              )
+            )
+          );
+
+        // =====================================================================
+        // CAMPUS HUB VIEW (EXACT SCREENSHOT LAYOUT + RESTORED CARDS + PODCAST)
+        // =====================================================================
+        const renderCampusHub = () => {
+          const abbyLines = getAbbyRealityLines(state);
+          const activeAbbyLine = abbyLines[state.abbyLineIndex % abbyLines.length];
+          const dayBlocks = state.timeBlocks.filter((b) => b.day === state.selectedDay);
+          const clearedCount = dayBlocks.filter((b) => b.done).length;
+
+          return e(
+            'div',
+            { className: 'space-y-5' },
+            // -----------------------------------------------------------------
+            // ROW 1: ABBY REALITY CHECK (LEFT) + STAGE GOAL (RIGHT)
+            // -----------------------------------------------------------------
+            e(
+              'div',
+              { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+              // Left (7 cols): ABBY REALITY CHECK CARD (RESTORED)
+              e(
+                'div',
+                {
+                  className:
+                    'lg:col-span-7 rounded-2xl p-5 bg-[#fff5f6] dark:bg-[#23141b] border-2 border-rose-200 dark:border-rose-500/40 shadow-xs flex flex-col justify-between gap-3'
+                },
+                e(
+                  'div',
+                  { className: 'flex items-start gap-3.5' },
+                  e(AbbySquareBadge, { size: 54, thinking: false }),
+                  e(
+                    'div',
+                    { className: 'flex-1 min-w-0' },
+                    e(
+                      'div',
+                      { className: 'flex items-center justify-between gap-2 mb-1.5' },
+                      e(
+                        'span',
+                        {
+                          className:
+                            'px-2.5 py-0.5 rounded-md bg-white/90 dark:bg-rose-950/80 border border-rose-200 dark:border-rose-500/40 text-[10px] font-mono font-extrabold tracking-wider uppercase text-rose-600 dark:text-rose-300'
+                        },
+                        `ABBY REALITY CHECK • FATIGUE ${state.fatigue}%`
+                      ),
+                      e(
+                        'button',
+                        {
+                          onClick: () =>
+                            setState((s) => ({
+                              ...s,
+                              abbyLineIndex: (s.abbyLineIndex + 1) % abbyLines.length
+                            })),
+                          className:
+                            'text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline shrink-0'
+                        },
+                        'Next line ▸'
+                      )
+                    ),
+                    e(
+                      'p',
+                      { className: 'text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-100' },
+                      activeAbbyLine
+                    )
+                  )
+                ),
+                e(
+                  'div',
+                  { className: 'flex flex-wrap items-center gap-2 pl-0 sm:pl-[68px]' },
+                  e(
+                    'button',
+                    {
+                      onClick: () => setStoreModalOpen(true),
+                      className:
+                        'inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-2xs transition'
+                    },
+                    e('span', null, 'Open School Store'),
+                    e('span', null, '🏪')
+                  ),
+                  e(
+                    'button',
+                    {
+                      onClick: () => setAbbyDrawerOpen(true),
+                      className:
+                        'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900 border border-rose-200 dark:border-rose-500/40 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 transition'
+                    },
+                    '💬 Ask Abby AI'
+                  )
+                )
+              ),
+
+              // Right (5 cols): STAGE GOAL CARD
+              e(
+                'div',
+                {
+                  className:
+                    'lg:col-span-5 rounded-2xl p-5 bg-[#f2f9ff] dark:bg-[#111e2e] border-2 border-sky-200 dark:border-sky-500/40 shadow-xs flex flex-col justify-between gap-3'
+                },
+                e(
+                  'div',
+                  null,
+                  e(
+                    'div',
+                    { className: 'flex items-center justify-between gap-2 mb-2' },
+                    e(
+                      'span',
+                      {
+                        className:
+                          'px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-mono font-extrabold uppercase tracking-wider'
+                      },
+                      '🚩 STAGE GOAL'
+                    ),
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-2' },
+                      e(
+                        'span',
+                        { className: 'text-xs font-mono font-bold text-sky-700 dark:text-sky-300' },
+                        `Due ${state.stageGoal.dueDate}`
+                      ),
+                      e(
+                        'button',
+                        {
+                          onClick: () => setGoalModalOpen(true),
+                          title: 'Edit Stage Goal',
+                          className: 'text-xs text-slate-500 hover:text-sky-600 dark:text-slate-400'
+                        },
+                        '✏️'
+                      )
+                    )
+                  ),
+                  e(
+                    'h3',
+                    { className: 'text-base sm:text-lg font-extrabold text-slate-900 dark:text-white' },
+                    state.stageGoal.title
+                  ),
+                  e(
+                    'div',
+                    { className: 'mt-3 space-y-1.5' },
+                    e(
+                      'div',
+                      { className: 'flex justify-between text-xs font-semibold text-slate-600 dark:text-slate-300' },
+                      e('span', null, 'Readiness Gauge'),
+                      e('span', { className: 'font-mono font-bold' }, `${state.stageGoal.readiness}%`)
+                    ),
+                    e(
+                      'div',
+                      { className: 'w-full h-2.5 rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden' },
+                      e('div', {
+                        className: 'h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-sky-500 transition-all duration-300',
+                        style: { width: `${state.stageGoal.readiness}%` }
+                      })
+                    )
+                  )
+                ),
+                e(
+                  'div',
+                  { className: 'flex items-center justify-between gap-2 pt-1' },
+                  e(
+                    'button',
+                    {
+                      onClick: () => {
+                        setState((s) => ({
+                          ...s,
+                          stageGoal: {
+                            ...s.stageGoal,
+                            readiness: Math.min(100, s.stageGoal.readiness + 10)
+                          },
+                          badges: s.badges + 100,
+                          lastUpdated: Date.now()
+                        }));
+                        notify('+10% Prep Progress logged (+100 Badges)!');
+                      },
+                      className:
+                        'px-3.5 py-1.5 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-2xs transition'
+                    },
+                    '+10% Prep Progress'
+                  ),
+                  e(
+                    'button',
+                    {
+                      onClick: () => setActiveTab('calendar'),
+                      className: 'text-xs font-bold text-sky-700 dark:text-sky-300 hover:underline'
+                    },
+                    'Open Time Calendar →'
+                  )
+                )
+              )
+            ),
+
+            // -----------------------------------------------------------------
+            // ROW 2: WELCOME & DAY AGENDA (LEFT) + PIONEER PODCAST (RIGHT)
+            // -----------------------------------------------------------------
+            e(
+              'div',
+              { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+              // Left (8 cols): Welcome Desk + Mon-Sun Selector + Time-Blocked Agenda
+              e(
+                'div',
+                {
+                  className:
+                    'lg:col-span-8 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4'
+                },
+                e(
+                  'div',
+                  null,
+                  e(
+                    'span',
+                    {
+                      className:
+                        'inline-block px-2.5 py-0.5 rounded-md bg-sky-500 text-white text-[10px] font-mono font-extrabold uppercase tracking-wider mb-1.5'
+                    },
+                    `SECOND SOLARIS SCHOOL • ${DAY_FULL_MAP[state.selectedDay] || 'SUNDAY'}`
+                  ),
+                  e(
+                    'h2',
+                    { className: 'text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white' },
+                    `Welcome back to your desk, ${state.profile.name}.`
+                  ),
+                  e(
+                    'p',
+                    { className: 'text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5' },
+                    'Streak: ',
+                    e('span', { className: 'text-amber-600 dark:text-amber-400 font-bold' }, `${state.streak} Days`),
+                    ` • ${clearedCount}/${dayBlocks.length} time blocks cleared`
+                  )
+                ),
+
+                // Unclipped Mon–Sun Day Pills
+                e(
+                  'div',
+                  { className: 'flex flex-wrap items-center gap-1.5' },
+                  DAYS_ORDER.map((d) =>
+                    e(
+                      'button',
+                      {
+                        key: d,
+                        onClick: () => setState((s) => ({ ...s, selectedDay: d })),
+                        className:
+                          'px-3.5 py-1.5 rounded-xl text-xs font-bold transition ' +
+                          (state.selectedDay === d
+                            ? 'bg-sky-600 text-white shadow-2xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700')
+                      },
+                      d
+                    )
+                  )
+                ),
+
+                // Selected Day's Time-Blocked Agenda
+                e(
+                  'div',
+                  { className: 'pt-2 border-t border-slate-100 dark:border-slate-800' },
+                  e(
+                    'div',
+                    { className: 'flex items-center justify-between mb-3' },
+                    e(
+                      'span',
+                      { className: 'text-[11px] font-mono font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400' },
+                      `${DAY_FULL_MAP[state.selectedDay]}'S TIME-BLOCKED AGENDA`
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () => setActiveTab('calendar'),
+                        className: 'text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline'
+                      },
+                      '+ Edit in Time Calendar →'
+                    )
+                  ),
+                  dayBlocks.length === 0
+                    ? e(
+                        'div',
+                        { className: 'p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 text-center' },
+                        `No blocks scheduled for ${state.selectedDay}. Tap "+ Edit in Time Calendar" to plan your day!`
+                      )
+                    : e(
+                        'div',
+                        { className: 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' },
+                        dayBlocks.map((blk) =>
+                          e(
+                            'div',
+                            {
+                              key: blk.id,
+                              onClick: () =>
+                                setState((s) => ({
+                                  ...s,
+                                  badges: s.badges + (!blk.done ? 150 : -150),
+                                  timeBlocks: s.timeBlocks.map((item) =>
+                                    item.id === blk.id ? { ...item, done: !item.done } : item
+                                  ),
+                                  lastUpdated: Date.now()
+                                })),
+                              className:
+                                'cursor-pointer p-3 rounded-xl border transition flex flex-col justify-between gap-1.5 ' +
+                                (blk.done
+                                  ? 'opacity-65 bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
+                                  : blk.type === 'commute'
+                                  ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-700/50'
+                                  : 'bg-sky-50/70 dark:bg-sky-950/25 border-sky-200 dark:border-sky-700/50')
+                            },
+                            e(
+                              'div',
+                              { className: 'flex items-center justify-between gap-2' },
+                              e(
+                                'span',
+                                { className: 'text-xs font-mono font-extrabold uppercase text-slate-800 dark:text-slate-100' },
+                                `${blk.done ? '✓ ' : ''}${blk.title}`
+                              ),
+                              e(
+                                'span',
+                                { className: 'text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0' },
+                                `${blk.start}–${blk.end}`
+                              )
+                            ),
+                            blk.subtitle &&
+                              e(
+                                'div',
+                                { className: 'text-[11px] text-slate-600 dark:text-slate-300 truncate' },
+                                blk.subtitle
+                              )
+                          )
+                        )
+                      )
+                )
+              ),
+
+              // Right (4 cols): PIONEER PODCAST QUOTE ARCHIVE (PATCHED)
+              e(
+                'div',
+                {
+                  className:
+                    'lg:col-span-4 rounded-2xl p-5 bg-[#fffdf5] dark:bg-[#191712] border-2 border-amber-200 dark:border-amber-500/40 shadow-xs flex flex-col justify-between gap-4'
+                },
+                e(
+                  'div',
+                  null,
+                  // Header Row
+                  e(
+                    'div',
+                    { className: 'flex items-center justify-between gap-2 mb-3' },
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-2' },
+                      e(
+                        'span',
+                        {
+                          className:
+                            'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-500/40 text-[10px] font-mono font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300'
+                        },
+                        e(
+                          'span',
+                          { className: 'inline-flex items-end gap-0.5 h-2.5' },
+                          e('span', { className: 'w-0.5 h-2 bg-amber-600 eq-bar', style: { animationDelay: '0s' } }),
+                          e('span', { className: 'w-0.5 h-2.5 bg-sky-500 eq-bar', style: { animationDelay: '0.2s' } }),
+                          e('span', { className: 'w-0.5 h-1.5 bg-amber-600 eq-bar', style: { animationDelay: '0.4s' } })
+                        ),
+                        'PIONEER PODCAST'
+                      )
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () =>
+                          setState((s) => ({
+                            ...s,
+                            activeQuoteIndex: (safeQuoteIdx + 1) % s.podcastQuotes.length
+                          })),
+                        className: 'text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline'
+                      },
+                      'Next Quote ↻'
+                    )
+                  ),
+
+                  // Quote Content
+                  e(
+                    'blockquote',
+                    { className: 'text-sm sm:text-[15px] italic font-semibold leading-relaxed text-slate-800 dark:text-slate-100' },
+                    `“${activeQuote.quote}”`
+                  ),
+                  e(
+                    'div',
+                    { className: 'mt-3 text-xs font-bold text-sky-700 dark:text-sky-400' },
+                    `— ${activeQuote.speaker}`
+                  ),
+                  activeQuote.tag &&
+                    e(
+                      'div',
+                      { className: 'mt-0.5 text-[10px] font-mono text-slate-400' },
+                      `${activeQuote.tag} (${safeQuoteIdx + 1}/${state.podcastQuotes.length})`
+                    )
+                ),
+
+                // Quote Customization Toolbar (+ Add Quote, Edit Quote & Giver, Delete)
+                e(
+                  'div',
+                  { className: 'pt-3 border-t border-amber-200/70 dark:border-amber-500/20 flex flex-wrap items-center justify-between gap-2' },
+                  e(
+                    'button',
+                    {
+                      onClick: openAddQuote,
+                      className:
+                        'px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition'
+                    },
+                    '+ Add Quote'
+                  ),
+                  e(
+                    'div',
+                    { className: 'flex items-center gap-1.5' },
+                    e(
+                      'button',
+                      {
+                        onClick: () => openEditQuote(activeQuote),
+                        className:
+                          'px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-amber-400'
+                      },
+                      '✏️ Edit'
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () => {
+                          if (state.podcastQuotes.length <= 1) {
+                            notify('Keep at least 1 quote in Pioneer Podcast!');
+                            return;
+                          }
+                          setState((s) => ({
+                            ...s,
+                            podcastQuotes: s.podcastQuotes.filter((q) => q.id !== activeQuote.id),
+                            activeQuoteIndex: 0,
+                            lastUpdated: Date.now()
+                          }));
+                          notify('Quote deleted.');
+                        },
+                        className:
+                          'px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold'
+                      },
+                      '🗑️'
+                    )
+                  )
+                )
+              )
+            ),
+
+            // -----------------------------------------------------------------
+            // ROW 3: SECOND SOLARIS PARAMETERS (LEFT) + CAMPUS COMMAND DECK (RIGHT)
+            // -----------------------------------------------------------------
+            e(
+              'div',
+              { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+              // Left (7 cols): SECOND SOLARIS PARAMETERS / STUDENT GROWTH & RANK STATUS (RESTORED)
+              e(
+                'div',
+                {
+                  className:
+                    'lg:col-span-7 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs'
+                },
+                e(
+                  'div',
+                  { className: 'flex items-center justify-between gap-2 mb-4' },
+                  e(
+                    'div',
+                    null,
+                    e(
+                      'div',
+                      { className: 'text-[10px] font-mono font-extrabold uppercase tracking-widest text-sky-600 dark:text-sky-400' },
+                      'SECOND SOLARIS PARAMETERS'
+                    ),
+                    e(
+                      'h3',
+                      { className: 'text-base sm:text-lg font-extrabold text-slate-900 dark:text-white' },
+                      'Student Growth & Rank Status'
+                    )
+                  ),
+                  e(
+                    'button',
+                    {
+                      onClick: () => setTargetsModalOpen(true),
+                      className:
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition'
+                    },
+                    e('span', null, '🎛️'),
+                    e('span', null, 'Edit Targets')
+                  )
+                ),
+
+                // Single-Column Parameter Rows
+                e(
+                  'div',
+                  { className: 'space-y-2.5' },
+                  state.parameters.map((param) => {
+                    const pct = Math.min(100, Math.round((param.current / (param.target || 1)) * 100));
+                    const rank = computeRankLetter(param.current, param.target);
+                    return e(
+                      'div',
+                      {
+                        key: param.id,
+                        className:
+                          'flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800'
+                      },
+                      // Icon + Label
+                      e(
+                        'div',
+                        { className: 'flex items-center gap-2 w-28 sm:w-32 shrink-0' },
+                        e('span', { className: 'text-base' }, param.icon),
+                        e('span', { className: 'text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100' }, param.label)
+                      ),
+                      // Horizontal Progress Bar
+                      e(
+                        'div',
+                        { className: 'flex-1 h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden' },
+                        e('div', {
+                          className: `h-full rounded-full ${param.barColor} transition-all duration-300`,
+                          style: { width: `${pct}%` }
+                        })
+                      ),
+                      // Numeric Ratio + Rank Letter Badge + Quick +5 Increment
+                      e(
+                        'div',
+                        { className: 'flex items-center gap-2 shrink-0' },
+                        e(
+                          'span',
+                          { className: 'font-mono text-xs font-extrabold text-slate-800 dark:text-slate-100' },
+                          param.current,
+                          e('span', { className: 'text-slate-400 font-normal' }, `/${param.target}`)
+                        ),
+                        e(
+                          'span',
+                          {
+                            className: `w-6 h-6 rounded-md flex items-center justify-center font-mono text-xs font-extrabold ${rank.cls}`
+                          },
+                          rank.letter
+                        ),
+                        e(
+                          'button',
+                          {
+                            onClick: () =>
+                              setState((s) => ({
+                                ...s,
+                                parameters: s.parameters.map((p) =>
+                                  p.id === param.id ? { ...p, current: p.current + 5 } : p
+                                ),
+                                lastUpdated: Date.now()
+                              })),
+                            title: `Boost ${param.label} +5`,
+                            className:
+                              'w-6 h-6 rounded-md bg-slate-200/80 dark:bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-xs font-bold transition'
+                          },
+                          '+'
+                        )
+                      )
+                    );
+                  })
+                )
+              ),
+
+              // Right (5 cols): CAMPUS COMMAND DECK / QUICK ACCESS & ACTIONS
+              e(
+                'div',
+                {
+                  className:
+                    'lg:col-span-5 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-4'
+                },
+                e(
+                  'div',
+                  null,
+                  e(
+                    'div',
+                    { className: 'text-[10px] font-mono font-extrabold uppercase tracking-widest text-amber-600 dark:text-amber-400' },
+                    'CAMPUS COMMAND DECK'
+                  ),
+                  e(
+                    'h3',
+                    { className: 'text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mb-4' },
+                    'Quick Access & Actions'
+                  ),
+                  // 2x2 Action Tiles Grid matching screenshot
+                  e(
+                    'div',
+                    { className: 'grid grid-cols-2 gap-3' },
+                    // Tile 1: Student Profile
+                    e(
+                      'button',
+                      {
+                        onClick: () => setProfileModalOpen(true),
+                        className:
+                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                      },
+                      e(
+                        'div',
+                        { className: 'flex items-center justify-between mb-2' },
+                        e('span', { className: 'text-lg' }, '🪪'),
+                        e('span', { className: 'text-[10px] font-mono font-extrabold text-sky-600 dark:text-sky-400' }, 'ID CARD')
+                      ),
+                      e('div', { className: 'text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white' }, 'Student Profile'),
+                      e('div', { className: 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5' }, `${state.profile.name} • ${state.profile.major}`)
+                    ),
+
+                    // Tile 2: School Store
+                    e(
+                      'button',
+                      {
+                        onClick: () => setStoreModalOpen(true),
+                        className:
+                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-amber-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                      },
+                      e(
+                        'div',
+                        { className: 'flex items-center justify-between mb-2' },
+                        e('span', { className: 'text-lg' }, '🏪'),
+                        e('span', { className: 'text-[10px] font-mono font-extrabold text-amber-600 dark:text-amber-400' }, 'KONBINI MART')
+                      ),
+                      e('div', { className: 'text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white' }, 'School Store'),
+                      e('div', { className: 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5' }, `${state.badges.toLocaleString()} Badges Ready`)
+                    ),
+
+                    // Tile 3: 5-Ring Binder
+                    e(
+                      'button',
+                      {
+                        onClick: () => setActiveTab('binder'),
+                        className:
+                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-orange-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                      },
+                      e(
+                        'div',
+                        { className: 'flex items-center justify-between mb-2' },
+                        e('span', { className: 'text-lg' }, '📓'),
+                        e('span', { className: 'text-[10px] font-mono font-extrabold text-orange-600 dark:text-orange-400' }, 'MON–SUN')
+                      ),
+                      e('div', { className: 'text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white' }, '5-Ring Binder'),
+                      e('div', { className: 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5' }, 'Weekly & Weekend Sheet')
+                    ),
+
+                    // Tile 4: Academy Journal
+                    e(
+                      'button',
+                      {
+                        onClick: () => setActiveTab('journal'),
+                        className:
+                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                      },
+                      e(
+                        'div',
+                        { className: 'flex items-center justify-between mb-2' },
+                        e('span', { className: 'text-lg' }, '✍️'),
+                        e('span', { className: 'text-[10px] font-mono font-extrabold text-indigo-600 dark:text-indigo-400' }, `${state.journalEntries.length} LOGS`)
+                      ),
+                      e('div', { className: 'text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white' }, 'Academy Journal'),
+                      e('div', { className: 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5' }, `${state.journalEntries.length} Saved Notes`)
+                    )
+                  )
+                ),
+
+                // 5-Minute Ignition Quick Launch Strip
+                e(
+                  'button',
+                  {
+                    onClick: () => launchIgnitionTimer('5-Minute Ignition Focus'),
+                    className:
+                      'w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-500 hover:to-cyan-400 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-2 transition'
+                  },
+                  e('span', null, '⚡'),
+                  e('span', null, 'Launch 5-Minute Ignition Focus Timer')
+                )
+              )
+            )
+          );
+        };
+
+        // =====================================================================
+        // BINDER SCHEDULE TAB (5-RING LOOSE-LEAF BINDER)
+        // =====================================================================
+        const renderBinderTab = () => {
+          const items = state.binderItems.filter((item) =>
+            binderSheetFilter === 'All' ? true : item.sheet === binderSheetFilter
+          );
+          return e(
+            'div',
+            { className: 'max-w-4xl mx-auto' },
+            e(
+              'div',
+              {
+                className:
+                  'relative rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-8 pl-11 sm:pl-14'
+              },
+              // 5 Binder Rings
+              e(
+                'div',
+                { className: 'absolute left-3.5 sm:left-5 top-8 bottom-8 flex flex-col justify-between pointer-events-none' },
+                [1, 2, 3, 4, 5].map((r) =>
+                  e('div', {
+                    key: r,
+                    className: 'w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-200 dark:bg-slate-950 border-2 border-amber-400 binder-hole'
+                  })
+                )
+              ),
+              e(
+                'div',
+                { className: 'flex flex-wrap items-center justify-between gap-3 mb-5' },
+                e(
+                  'div',
+                  null,
+                  e('h2', { className: 'text-lg font-extrabold text-slate-900 dark:text-white' }, '5-Ring Loose-Leaf Binder Schedule'),
+                  e('p', { className: 'text-xs text-slate-500 dark:text-slate-400' }, 'Organize recurring Weekday & Weekend academic sheets')
+                ),
+                e(
+                  'div',
+                  { className: 'flex gap-1.5' },
+                  ['All', 'Weekday', 'Weekend'].map((sh) =>
+                    e(
+                      'button',
+                      {
+                        key: sh,
+                        onClick: () => setBinderSheetFilter(sh),
+                        className:
+                          'px-3 py-1.5 rounded-xl text-xs font-bold transition ' +
+                          (binderSheetFilter === sh
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300')
+                      },
+                      sh
+                    )
+                  )
+                )
+              ),
+              // Add Item Row
+              e(
+                'div',
+                { className: 'flex flex-col sm:flex-row gap-2 mb-5' },
+                e(
+                  'select',
+                  {
+                    value: newBinderDay,
+                    onChange: (ev) => setNewBinderDay(ev.target.value),
+                    className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
+                  },
+                  DAYS_ORDER.map((d) => e('option', { key: d, value: d }, d))
+                ),
+                e('input', {
+                  type: 'time',
+                  value: newBinderTime,
+                  onChange: (ev) => setNewBinderTime(ev.target.value),
+                  className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono font-bold'
+                }),
+                e('input', {
+                  type: 'text',
+                  placeholder: 'New binder entry...',
+                  value: newBinderTitle,
+                  onChange: (ev) => setNewBinderTitle(ev.target.value),
+                  className: 'flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+                }),
+                e(
+                  'button',
+                  {
+                    onClick: () => {
+                      if (!newBinderTitle.trim()) return;
+                      const sheetType = newBinderDay === 'Sat' || newBinderDay === 'Sun' ? 'Weekend' : 'Weekday';
+                      setState((s) => ({
+                        ...s,
+                        binderItems: [
+                          ...s.binderItems,
+                          {
+                            id: 'bi-' + Date.now(),
+                            sheet: sheetType,
+                            day: newBinderDay,
+                            time: newBinderTime,
+                            title: newBinderTitle.trim(),
+                            tag: 'Study',
+                            done: false
+                          }
+                        ],
+                        lastUpdated: Date.now()
+                      }));
+                      setNewBinderTitle('');
+                      notify('Pinned entry to 5-Ring Binder!');
+                    },
+                    className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                  },
+                  '+ Add Sheet Entry'
+                )
+              ),
+              e(
+                'div',
+                { className: 'space-y-2' },
+                items.map((it) =>
+                  e(
+                    'div',
+                    {
+                      key: it.id,
+                      className:
+                        'flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60'
+                    },
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-3' },
+                      e('input', {
+                        type: 'checkbox',
+                        checked: it.done,
+                        onChange: () =>
+                          setState((s) => ({
+                            ...s,
+                            binderItems: s.binderItems.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)),
+                            lastUpdated: Date.now()
+                          })),
+                        className: 'w-4 h-4 accent-sky-600'
+                      }),
+                      e('span', { className: 'px-2 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-[11px] font-bold' }, it.day),
+                      e('span', { className: 'font-mono text-xs font-bold text-slate-500' }, it.time),
+                      e('span', { className: 'text-sm font-semibold ' + (it.done ? 'line-through opacity-50' : '') }, it.title)
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () =>
+                          setState((s) => ({
+                            ...s,
+                            binderItems: s.binderItems.filter((x) => x.id !== it.id),
+                            lastUpdated: Date.now()
+                          })),
+                        className: 'text-xs text-rose-500 font-bold px-2'
+                      },
+                      '✕'
+                    )
+                  )
+                )
+              )
+            )
+          );
+        };
+
+        // =====================================================================
+        // TIME CALENDAR TAB (HOURLY TIME-BLOCKER + COMMUTE MISSIONS)
+        // =====================================================================
+        const renderCalendarTab = () => {
+          const dayBlocks = state.timeBlocks.filter((b) => b.day === state.selectedDay);
+          return e(
+            'div',
+            { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+            // Left: Block & Commute Builder
+            e(
+              'div',
+              {
+                className:
+                  'lg:col-span-4 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3'
+              },
+              e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, `🗓️ Add Block (${state.selectedDay})`),
+              e(
+                'div',
+                { className: 'flex flex-wrap gap-1' },
+                DAYS_ORDER.map((d) =>
+                  e(
+                    'button',
+                    {
+                      key: d,
+                      onClick: () => setState((s) => ({ ...s, selectedDay: d })),
+                      className:
+                        'px-2.5 py-1 rounded-lg text-xs font-bold ' +
+                        (state.selectedDay === d ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800')
+                    },
+                    d
+                  )
+                )
+              ),
+              e('input', {
+                type: 'text',
+                placeholder: 'Block title (e.g., COMMUTE FOCUS)',
+                value: newBlockTitle,
+                onChange: (ev) => setNewBlockTitle(ev.target.value),
+                className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+              }),
+              e('input', {
+                type: 'text',
+                placeholder: 'Commute Mission / Notes...',
+                value: newBlockSub,
+                onChange: (ev) => setNewBlockSub(ev.target.value),
+                className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs'
+              }),
+              e(
+                'div',
+                { className: 'grid grid-cols-2 gap-2' },
+                e('input', {
+                  type: 'time',
+                  value: newBlockStart,
+                  onChange: (ev) => setNewBlockStart(ev.target.value),
+                  className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
+                }),
+                e('input', {
+                  type: 'time',
+                  value: newBlockEnd,
+                  onChange: (ev) => setNewBlockEnd(ev.target.value),
+                  className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
+                })
+              ),
+              e(
+                'select',
+                {
+                  value: newBlockType,
+                  onChange: (ev) => setNewBlockType(ev.target.value),
+                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
+                },
+                e('option', { value: 'study' }, '📘 Lecture / Deep Study'),
+                e('option', { value: 'commute' }, '🚆 Commute Focus Mission'),
+                e('option', { value: 'routine' }, '⚡ Routine / Physique'),
+                e('option', { value: 'review' }, '✍️ Evening Review')
+              ),
+              e(
+                'button',
+                {
+                  onClick: () => {
+                    if (!newBlockTitle.trim()) return;
+                    setState((s) => ({
+                      ...s,
+                      timeBlocks: [
+                        ...s.timeBlocks,
+                        {
+                          id: 'tb-' + Date.now(),
+                          day: s.selectedDay,
+                          start: newBlockStart,
+                          end: newBlockEnd,
+                          title: newBlockTitle.trim().toUpperCase(),
+                          subtitle: newBlockSub.trim(),
+                          type: newBlockType,
+                          done: false
+                        }
+                      ],
+                      lastUpdated: Date.now()
+                    }));
+                    setNewBlockTitle('');
+                    setNewBlockSub('');
+                    notify(`Added time block to ${state.selectedDay}!`);
+                  },
+                  className: 'w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs'
+                },
+                '+ Add Time Block'
+              )
+            ),
+
+            // Right: Day Agenda List with 5-Min Ignition Launcher
+            e(
+              'div',
+              {
+                className:
+                  'lg:col-span-8 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3'
+              },
+              e(
+                'div',
+                { className: 'flex items-center justify-between' },
+                e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, `${DAY_FULL_MAP[state.selectedDay]} Time-Blocked Schedule`),
+                e('span', { className: 'text-xs font-mono text-slate-500' }, `${dayBlocks.length} Block(s)`)
+              ),
+              dayBlocks.map((blk) =>
+                e(
+                  'div',
+                  {
+                    key: blk.id,
+                    className:
+                      'p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ' +
+                      (blk.type === 'commute'
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-700/50'
+                        : 'bg-sky-50/70 dark:bg-sky-950/20 border-sky-200 dark:border-sky-700/50')
+                  },
+                  e(
+                    'div',
+                    { className: 'space-y-0.5' },
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-2' },
+                      e('span', { className: 'font-mono text-xs font-extrabold text-sky-700 dark:text-sky-300' }, `${blk.start} – ${blk.end}`),
+                      e('span', { className: 'font-extrabold text-sm ' + (blk.done ? 'line-through opacity-50' : '') }, blk.title)
+                    ),
+                    blk.subtitle && e('p', { className: 'text-xs text-slate-600 dark:text-slate-300' }, blk.subtitle)
+                  ),
+                  e(
+                    'div',
+                    { className: 'flex items-center gap-2' },
+                    e(
+                      'button',
+                      {
+                        onClick: () => launchIgnitionTimer(blk.title),
+                        className: 'px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                      },
+                      '⚡ 5m Ignite'
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () =>
+                          setState((s) => ({
+                            ...s,
+                            badges: s.badges + (!blk.done ? 150 : -150),
+                            timeBlocks: s.timeBlocks.map((x) => (x.id === blk.id ? { ...x, done: !x.done } : x)),
+                            lastUpdated: Date.now()
+                          })),
+                        className:
+                          'px-3 py-1.5 rounded-xl text-xs font-bold ' +
+                          (blk.done ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700')
+                      },
+                      blk.done ? '✓ Cleared' : 'Mark Done'
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () =>
+                          setState((s) => ({
+                            ...s,
+                            timeBlocks: s.timeBlocks.filter((x) => x.id !== blk.id),
+                            lastUpdated: Date.now()
+                          })),
+                        className: 'text-rose-500 font-bold text-xs px-1.5'
+                      },
+                      '✕'
+                    )
+                  )
+                )
+              )
+            )
+          );
+        };
+
+        // =====================================================================
+        // ASSIGNMENTS TAB
+        // =====================================================================
+        const renderAssignmentsTab = () =>
+          e(
+            'div',
+            { className: 'max-w-4xl mx-auto space-y-5' },
+            e(
+              'div',
+              { className: 'rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3' },
+              e('h2', { className: 'text-lg font-extrabold text-slate-900 dark:text-white' }, '📝 Academy Assignments & Quests'),
+              e(
+                'div',
+                { className: 'grid grid-cols-1 sm:grid-cols-12 gap-2' },
+                e('input', {
+                  type: 'text',
+                  placeholder: 'Assignment or deliverable title...',
+                  value: newAssignTitle,
+                  onChange: (ev) => setNewAssignTitle(ev.target.value),
+                  className: 'sm:col-span-5 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+                }),
+                e('input', {
+                  type: 'text',
+                  placeholder: 'Course (e.g. CE-302)',
+                  value: newAssignCourse,
+                  onChange: (ev) => setNewAssignCourse(ev.target.value),
+                  className: 'sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
+                }),
+                e('input', {
+                  type: 'text',
+                  placeholder: 'Due (e.g. Fri)',
+                  value: newAssignDue,
+                  onChange: (ev) => setNewAssignDue(ev.target.value),
+                  className: 'sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs'
+                }),
+                e(
+                  'select',
+                  {
+                    value: newAssignStat,
+                    onChange: (ev) => setNewAssignStat(ev.target.value),
+                    className: 'sm:col-span-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
+                  },
+                  ['Knowledge', 'Thinking', 'Popularity', 'Aesthetics', 'Physique'].map((st) =>
+                    e('option', { key: st, value: st }, `Boost: ${st}`)
+                  )
+                )
+              ),
+              e(
+                'button',
+                {
+                  onClick: () => {
+                    if (!newAssignTitle.trim()) return;
+                    setState((s) => ({
+                      ...s,
+                      assignments: [
+                        ...s.assignments,
+                        {
+                          id: 'as-' + Date.now(),
+                          title: newAssignTitle.trim(),
+                          course: newAssignCourse.trim() || 'Academy',
+                          due: newAssignDue.trim() || 'Soon',
+                          rewardBadges: 350,
+                          statBoost: newAssignStat,
+                          done: false
+                        }
+                      ],
+                      lastUpdated: Date.now()
+                    }));
+                    setNewAssignTitle('');
+                    notify('Assignment added!');
+                  },
+                  className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                },
+                '+ Add Assignment'
+              )
+            ),
+
+            e(
+              'div',
+              { className: 'space-y-2.5' },
+              state.assignments.map((a) =>
+                e(
+                  'div',
+                  {
+                    key: a.id,
+                    className:
+                      'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3'
+                  },
+                  e(
+                    'div',
+                    { className: 'flex items-center gap-3' },
+                    e('input', {
+                      type: 'checkbox',
+                      checked: a.done,
+                      onChange: () => {
+                        const completing = !a.done;
+                        setState((s) => ({
+                          ...s,
+                          badges: Math.max(0, s.badges + (completing ? a.rewardBadges : -a.rewardBadges)),
+                          fatigue: Math.min(100, Math.max(0, s.fatigue + (completing ? 4 : -4))),
+                          parameters: s.parameters.map((p) =>
+                            p.label === a.statBoost ? { ...p, current: Math.max(0, p.current + (completing ? 8 : -8)) } : p
+                          ),
+                          assignments: s.assignments.map((item) => (item.id === a.id ? { ...item, done: completing } : item)),
+                          lastUpdated: Date.now()
+                        }));
+                        if (completing) notify(`Completed! +${a.rewardBadges} Badges & +8 ${a.statBoost}!`);
+                      },
+                      className: 'w-5 h-5 accent-sky-600'
+                    }),
+                    e(
+                      'div',
+                      null,
+                      e('div', { className: 'text-sm font-extrabold ' + (a.done ? 'line-through opacity-50' : '') }, a.title),
+                      e(
+                        'div',
+                        { className: 'text-xs font-mono text-slate-500' },
+                        `${a.course} • Due ${a.due} • +8 ${a.statBoost} • +${a.rewardBadges} Badges`
+                      )
+                    )
+                  ),
+                  e(
+                    'div',
+                    { className: 'flex items-center gap-2' },
+                    e(
+                      'button',
+                      {
+                        onClick: () => launchIgnitionTimer(a.title),
+                        className: 'px-3 py-1 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold text-xs'
+                      },
+                      '5m ▶'
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () =>
+                          setState((s) => ({
+                            ...s,
+                            assignments: s.assignments.filter((item) => item.id !== a.id),
+                            lastUpdated: Date.now()
+                          })),
+                        className: 'text-rose-500 text-xs font-bold px-2'
+                      },
+                      '✕'
+                    )
+                  )
+                )
+              )
+            )
+          );
+
+        // =====================================================================
+        // ACADEMY JOURNAL TAB (4 CATEGORIES)
+        // =====================================================================
+        const renderJournalTab = () => {
+          const cats = ['All', 'Lecture Notes', 'Daily Log', 'Resonance Thoughts', 'Creative/Manga'];
+          const shown =
+            journalFilter === 'All'
+              ? state.journalEntries
+              : state.journalEntries.filter((j) => j.category === journalFilter);
+
+          return e(
+            'div',
+            { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+            e(
+              'div',
+              {
+                className:
+                  'lg:col-span-5 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3'
+              },
+              e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, '✍️ New Academy Journal Log'),
+              e(
+                'select',
+                {
+                  value: journalCat,
+                  onChange: (ev) => setJournalCat(ev.target.value),
+                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
+                },
+                ['Lecture Notes', 'Daily Log', 'Resonance Thoughts', 'Creative/Manga'].map((c) =>
+                  e('option', { key: c, value: c }, c)
+                )
+              ),
+              e('input', {
+                type: 'text',
+                placeholder: 'Entry title...',
+                value: journalTitle,
+                onChange: (ev) => setJournalTitle(ev.target.value),
+                className: 'w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-semibold'
+              }),
+              e('textarea', {
+                rows: 5,
+                placeholder: 'Write notes, lecture formulas, or reflections...',
+                value: journalBody,
+                onChange: (ev) => setJournalBody(ev.target.value),
+                className: 'w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+              }),
+              e(
+                'button',
+                {
+                  onClick: () => {
+                    if (!journalTitle.trim() || !journalBody.trim()) return;
+                    setState((s) => ({
+                      ...s,
+                      badges: s.badges + 150,
+                      journalEntries: [
+                        {
+                          id: 'jn-' + Date.now(),
+                          category: journalCat,
+                          title: journalTitle.trim(),
+                          content: journalBody.trim(),
+                          date: new Date().toLocaleDateString()
+                        },
+                        ...s.journalEntries
+                      ],
+                      lastUpdated: Date.now()
+                    }));
+                    setJournalTitle('');
+                    setJournalBody('');
+                    notify('Journal entry saved (+150 Badges)!');
+                  },
+                  className: 'w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs'
+                },
+                'Save Log (+150 Badges)'
+              )
+            ),
+            e(
+              'div',
+              { className: 'lg:col-span-7 space-y-4' },
+              e(
+                'div',
+                { className: 'flex flex-wrap gap-1.5' },
+                cats.map((c) =>
+                  e(
+                    'button',
+                    {
+                      key: c,
+                      onClick: () => setJournalFilter(c),
+                      className:
+                        'px-3 py-1.5 rounded-xl text-xs font-bold ' +
+                        (journalFilter === c ? 'bg-sky-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800')
+                    },
+                    c
+                  )
+                )
+              ),
+              shown.map((entry) =>
+                e(
+                  'div',
+                  {
+                    key: entry.id,
+                    className: 'p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5'
+                  },
+                  e(
+                    'div',
+                    { className: 'flex items-center justify-between' },
+                    e('span', { className: 'px-2.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[11px] font-bold' }, entry.category),
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-2' },
+                      e('span', { className: 'text-xs font-mono text-slate-400' }, entry.date),
+                      e(
+                        'button',
+                        {
+                          onClick: () =>
+                            setState((s) => ({
+                              ...s,
+                              journalEntries: s.journalEntries.filter((x) => x.id !== entry.id),
+                              lastUpdated: Date.now()
+                            })),
+                          className: 'text-xs text-rose-500 font-bold'
+                        },
+                        'Delete'
+                      )
+                    )
+                  ),
+                  e('h4', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, entry.title),
+                  e('p', { className: 'text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line' }, entry.content)
+                )
+              )
+            )
+          );
+        };
+
+        // =====================================================================
+        // MODALS & DRAWERS
+        // =====================================================================
+
+        // 1. Pioneer Podcast Add/Edit Quote Modal
+        const renderPodcastModal = () =>
+          podcastModalOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
+            e(
+              'div',
+              { className: 'w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-300 dark:border-amber-500/40 p-5 shadow-2xl space-y-3' },
+              e(
+                'div',
+                { className: 'flex items-center justify-between' },
+                e('h3', { className: 'text-sm font-mono font-extrabold uppercase text-amber-700 dark:text-amber-300' }, editingQuoteId ? '✏️ Edit Pioneer Podcast Quote' : '🎙️ Add Pioneer Podcast Quote'),
+                e('button', { onClick: () => setPodcastModalOpen(false), className: 'text-slate-400 hover:text-slate-700' }, '✕')
+              ),
+              e(
+                'div',
+                null,
+                e('label', { className: 'block text-xs font-bold mb-1' }, 'Quote Text'),
+                e('textarea', {
+                  rows: 3,
+                  value: quoteDraftText,
+                  onChange: (ev) => setQuoteDraftText(ev.target.value),
+                  placeholder: 'Enter quote text...',
+                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+                })
+              ),
+              e(
+                'div',
+                null,
+                e('label', { className: 'block text-xs font-bold mb-1' }, 'Quote Giver / Speaker'),
+                e('input', {
+                  type: 'text',
+                  value: quoteDraftSpeaker,
+                  onChange: (ev) => setQuoteDraftSpeaker(ev.target.value),
+                  placeholder: 'e.g., Shorekeeper / Shibu / Rover',
+                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+                })
+              ),
+              e(
+                'div',
+                null,
+                e('label', { className: 'block text-xs font-bold mb-1' }, 'Episode / Broadcast Tag'),
+                e('input', {
+                  type: 'text',
+                  value: quoteDraftTag,
+                  onChange: (ev) => setQuoteDraftTag(ev.target.value),
+                  placeholder: 'e.g., EP. 14 · Dawn Frequency',
+                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
+                })
+              ),
+              e(
+                'div',
+                { className: 'flex justify-end gap-2 pt-2' },
+                e('button', { onClick: () => setPodcastModalOpen(false), className: 'px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold' }, 'Cancel'),
+                e('button', { onClick: saveQuote, className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold' }, 'Save Quote')
+              )
+            )
+          );
+
+        // 2. Student Parameters Edit Targets Modal
+        const renderTargetsModal = () =>
+          targetsModalOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
+            e(
+              'div',
+              { className: 'w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-3' },
+              e(
+                'div',
+                { className: 'flex items-center justify-between' },
+                e('h3', { className: 'text-base font-extrabold' }, '🎛️ Edit Student Parameter Values & Targets'),
+                e('button', { onClick: () => setTargetsModalOpen(false), className: 'text-slate-400' }, '✕')
+              ),
+              e(
+                'div',
+                { className: 'space-y-2.5 max-h-[60vh] overflow-y-auto pr-1' },
+                state.parameters.map((p) =>
+                  e(
+                    'div',
+                    { key: p.id, className: 'flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800' },
+                    e('span', { className: 'text-xs font-bold' }, `${p.icon} ${p.label}`),
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-1.5 font-mono text-xs' },
+                      e('input', {
+                        type: 'number',
+                        value: p.current,
+                        onChange: (ev) =>
+                          setState((s) => ({
+                            ...s,
+                            parameters: s.parameters.map((x) => (x.id === p.id ? { ...x, current: Math.max(0, Number(ev.target.value)) } : x))
+                          })),
+                        className: 'w-20 px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-right'
+                      }),
+                      e('span', null, '/'),
+                      e('input', {
+                        type: 'number',
+                        value: p.target,
+                        onChange: (ev) =>
+                          setState((s) => ({
+                            ...s,
+                            parameters: s.parameters.map((x) => (x.id === p.id ? { ...x, target: Math.max(1, Number(ev.target.value)) } : x))
+                          })),
+                        className: 'w-20 px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-right'
+                      })
+                    )
+                  )
+                )
+              ),
+              e(
+                'button',
+                {
+                  onClick: () => {
+                    setTargetsModalOpen(false);
+                    notify('Student Parameters saved!');
+                  },
+                  className: 'w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
+                },
+                'Done'
+              )
+            )
+          );
+
+        // 3. Stage Goal Edit Modal
+        const renderGoalModal = () =>
+          goalModalOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
+            e(
+              'div',
+              { className: 'w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 p-5 shadow-2xl space-y-3' },
+              e('h3', { className: 'text-base font-extrabold' }, '🚩 Edit Stage Goal'),
+              e('input', {
+                type: 'text',
+                value: state.stageGoal.title,
+                onChange: (ev) => setState((s) => ({ ...s, stageGoal: { ...s.stageGoal, title: ev.target.value } })),
+                className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold'
+              }),
+              e('input', {
+                type: 'date',
+                value: state.stageGoal.dueDate,
+                onChange: (ev) => setState((s) => ({ ...s, stageGoal: { ...s.stageGoal, dueDate: ev.target.value } })),
+                className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
+              }),
+              e(
+                'button',
+                {
+                  onClick: () => {
+                    setGoalModalOpen(false);
+                    notify('Stage Goal updated!');
+                  },
+                  className: 'w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
+                },
+                'Save Stage Goal'
+              )
+            )
+          );
+
+        // 4. School Store (Konbini Mart) Modal
+        const renderStoreModal = () =>
+          storeModalOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
+            e(
+              'div',
+              { className: 'w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-300 dark:border-amber-500/40 p-6 shadow-2xl space-y-4' },
+              e(
+                'div',
+                { className: 'flex items-center justify-between' },
+                e(
+                  'div',
+                  null,
+                  e('h3', { className: 'text-lg font-extrabold' }, '🏪 School Store • Konbini Mart'),
+                  e('p', { className: 'text-xs text-slate-500' }, `Badges: ${state.badges.toLocaleString()} • Current Fatigue: ${state.fatigue}%`)
+                ),
+                e('button', { onClick: () => setStoreModalOpen(false), className: 'text-slate-400 text-base font-bold' }, '✕')
+              ),
+              e(
+                'div',
+                { className: 'grid grid-cols-1 sm:grid-cols-2 gap-3' },
+                state.storeItems.map((item) =>
+                  e(
+                    'div',
+                    { key: item.id, className: 'p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-3' },
+                    e(
+                      'div',
+                      null,
+                      e('div', { className: 'text-2xl mb-1' }, item.icon),
+                      e('div', { className: 'text-sm font-extrabold' }, item.name),
+                      e('div', { className: 'text-xs text-slate-500 mt-0.5' }, item.desc),
+                      e('div', { className: 'text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-1' }, `Fatigue -${item.fatigueDrop}%`)
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: () => {
+                          if (state.badges < item.cost) {
+                            notify('Not enough Badges yet!');
+                            return;
+                          }
+                          setState((s) => ({
+                            ...s,
+                            badges: s.badges - item.cost,
+                            fatigue: Math.max(0, s.fatigue - item.fatigueDrop),
+                            lastUpdated: Date.now()
+                          }));
+                          notify(`Purchased ${item.name}! Fatigue reduced by ${item.fatigueDrop}%!`);
+                        },
+                        className: 'w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono font-extrabold text-xs'
+                      },
+                      `🪙 ${item.cost}`
+                    )
+                  )
+                )
+              )
+            )
+          );
+
+        // 5. Student Profile ID Card Modal
+        const renderProfileModal = () =>
+          profileModalOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
+            e(
+              'div',
+              { className: 'w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-sky-300 dark:border-sky-600/50 p-6 shadow-2xl space-y-3' },
+              e(
+                'div',
+                { className: 'flex items-center justify-between' },
+                e('h3', { className: 'text-base font-extrabold' }, '🪪 Second Solaris Student ID'),
+                e('button', { onClick: () => setProfileModalOpen(false), className: 'text-slate-400 font-bold' }, '✕')
+              ),
+              [
+                { key: 'name', label: 'Student Name' },
+                { key: 'major', label: 'Department / Major' },
+                { key: 'studentId', label: 'Academy ID Code' },
+                { key: 'campus', label: 'Campus Sector' },
+                { key: 'motto', label: 'Personal Motto' }
+              ].map((f) =>
+                e(
+                  'div',
+                  { key: f.key },
+                  e('label', { className: 'block text-[11px] font-mono font-bold text-slate-500 uppercase' }, f.label),
+                  e('input', {
+                    type: 'text',
+                    value: state.profile[f.key] || '',
+                    onChange: (ev) => setState((s) => ({ ...s, profile: { ...s.profile, [f.key]: ev.target.value } })),
+                    className: 'w-full mt-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold'
+                  })
+                )
+              ),
+              e(
+                'button',
+                {
+                  onClick: () => {
+                    setProfileModalOpen(false);
+                    notify('Student ID Card updated!');
+                  },
+                  className: 'w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs mt-2'
+                },
+                'Save ID Card'
+              )
+            )
+          );
+
+        // 6. 5-Minute Ignition Timer Modal
+        const renderTimerModal = () =>
+          timerModalOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
+            e(
+              'div',
+              { className: 'w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-400 p-6 shadow-2xl text-center space-y-4' },
+              e('div', { className: 'text-xs font-mono font-extrabold uppercase text-amber-600 dark:text-amber-400' }, '⚡ 5-MINUTE IGNITION PROTOCOL'),
+              e('div', { className: 'text-sm font-bold text-slate-700 dark:text-slate-200 truncate' }, timerTitle),
+              e(
+                'div',
+                { className: 'font-mono text-5xl font-extrabold text-slate-900 dark:text-white' },
+                `${String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:${String(timerSeconds % 60).padStart(2, '0')}`
+              ),
+              e(
+                'div',
+                { className: 'flex justify-center gap-2' },
+                e(
+                  'button',
+                  {
+                    onClick: () => setTimerRunning((r) => !r),
+                    className: 'px-5 py-2 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
+                  },
+                  timerRunning ? '⏸ Pause' : '▶ Resume'
+                ),
+                e(
+                  'button',
+                  {
+                    onClick: () => {
+                      setTimerRunning(false);
+                      setTimerSeconds(300);
+                    },
+                    className: 'px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold'
+                  },
+                  '↺ Reset'
+                ),
+                e(
+                  'button',
+                  {
+                    onClick: () => setTimerModalOpen(false),
+                    className: 'px-4 py-2 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold'
+                  },
+                  'Close'
+                )
+              )
+            )
+          );
+
+        // 7. Abby Personal Chat AI Assistant Slide-Over Drawer
+        const renderAbbyDrawer = () =>
+          abbyDrawerOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex justify-end' },
+            e(
+              'div',
+              { className: 'w-full max-w-md h-full bg-white dark:bg-[#0e1525] border-l border-amber-300 dark:border-amber-500/30 flex flex-col shadow-2xl' },
+              // Drawer Header
+              e(
+                'div',
+                { className: 'p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-amber-50/70 dark:bg-amber-950/25' },
+                e(
+                  'div',
+                  { className: 'flex items-center gap-3' },
+                  e(AbbySquareBadge, { size: 42, thinking: abbyThinking }),
+                  e(
+                    'div',
+                    null,
+                    e('h3', { className: 'text-sm font-extrabold' }, 'Abby • Personal AI Assistant'),
+                    e('div', { className: 'text-[11px] font-mono text-amber-700 dark:text-amber-300' }, geminiKey ? 'Gemini AI Active' : 'Smart Local Schedule Mode')
+                  )
+                ),
+                e(
+                  'div',
+                  { className: 'flex items-center gap-1.5' },
+                  e(
+                    'button',
+                    {
+                      onClick: () => setAbbyKeyPanel((v) => !v),
+                      className: 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold'
+                    },
+                    '⚙️ AI Key'
+                  ),
+                  e(
+                    'button',
+                    {
+                      onClick: () => setAbbyDrawerOpen(false),
+                      className: 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-xs font-bold'
+                    },
+                    '✕'
+                  )
+                )
+              ),
+
+              // Optional Gemini Key Box
+              abbyKeyPanel &&
+                e(
+                  'div',
+                  { className: 'p-3 bg-slate-100 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 space-y-2' },
+                  e('p', { className: 'text-[11px] text-slate-600 dark:text-slate-300' }, 'Optional: Paste a free Google AI Studio (Gemini) API key for full conversational AI in Abby’s voice.'),
+                  e(
+                    'div',
+                    { className: 'flex gap-2' },
+                    e('input', {
+                      type: 'password',
+                      placeholder: 'AIzaSy...',
+                      value: geminiKey,
+                      onChange: (ev) => setGeminiKey(ev.target.value),
+                      className: 'flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono'
+                    }),
+                    e(
+                      'button',
+                      {
+                        onClick: () => {
+                          localStorage.setItem(GEMINI_KEY_STORAGE, geminiKey.trim());
+                          setAbbyKeyPanel(false);
+                          notify(geminiKey.trim() ? 'Gemini API Key saved!' : 'Switched to Smart Local Mode.');
+                        },
+                        className: 'px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs'
+                      },
+                      'Save'
+                    )
+                  )
+                ),
+
+              // Chat Feed
+              e(
+                'div',
+                { className: 'flex-1 overflow-y-auto p-4 space-y-3' },
+                state.abbyChatHistory.map((m) =>
+                  e(
+                    'div',
+                    { key: m.id, className: 'flex flex-col ' + (m.sender === 'user' ? 'items-end' : 'items-start') },
+                    e(
+                      'div',
+                      {
+                        className:
+                          'max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm whitespace-pre-line leading-relaxed ' +
+                          (m.sender === 'user'
+                            ? 'bg-sky-600 text-white rounded-br-xs'
+                            : 'bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-bl-xs')
+                      },
+                      m.text
+                    ),
+                    e('span', { className: 'text-[10px] font-mono text-slate-400 mt-1 px-1' }, m.time)
+                  )
+                ),
+                abbyThinking && e('div', { className: 'text-xs font-mono text-amber-600 animate-pulse' }, 'Abby is thinking...'),
+                e('div', { ref: abbyEndRef })
+              ),
+
+              // Quick Prompt Pills
+              e(
+                'div',
+                { className: 'px-3 py-2 border-t border-slate-200 dark:border-slate-800 flex gap-1.5 overflow-x-auto' },
+                ["What's next on my agenda?", "How's my fatigue?", 'Check my rank parameters', 'Start 5m timer'].map((q) =>
+                  e(
+                    'button',
+                    {
+                      key: q,
+                      onClick: () => sendAbbyChat(q),
+                      className: 'px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold whitespace-nowrap hover:bg-amber-200/60'
+                    },
+                    q
+                  )
+                )
+              ),
+
+              // Input Form
+              e(
+                'div',
+                { className: 'p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2' },
+                e('input', {
+                  type: 'text',
+                  placeholder: 'Ask Abby or type "Add task: ..."',
+                  value: abbyInput,
+                  onChange: (ev) => setAbbyInput(ev.target.value),
+                  onKeyDown: (ev) => {
+                    if (ev.key === 'Enter') sendAbbyChat();
+                  },
+                  className: 'flex-1 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+                }),
+                e(
+                  'button',
+                  {
+                    onClick: () => sendAbbyChat(),
+                    className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                  },
+                  'Send'
+                )
+              )
+            )
+          );
+
+        // 8. Account & Sync Modal (Firebase Google Sign-In + Sync Code + JSON)
+        const renderSyncModal = () =>
+          syncModalOpen &&
+          e(
+            'div',
+            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' },
+            e(
+              'div',
+              { className: 'w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 p-6 shadow-2xl space-y-4' },
+              e(
+                'div',
+                { className: 'flex items-center justify-between' },
+                e(
+                  'div',
+                  null,
+                  e('h3', { className: 'text-base font-extrabold' }, '☁️ Account & Cross-Device Sync'),
+                  e('p', { className: 'text-xs font-mono text-sky-600 dark:text-sky-400' }, fbStatus)
+                ),
+                e('button', { onClick: () => setSyncModalOpen(false), className: 'text-slate-400 font-bold' }, '✕')
+              ),
+              e(
+                'div',
+                { className: 'p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5' },
+                e('div', { className: 'text-xs font-mono font-extrabold text-amber-600 uppercase' }, '1. Automatic Google Sign-In (Firebase)'),
+                e('textarea', {
+                  rows: 2,
+                  placeholder: 'Paste Firebase Web App config JSON here...',
+                  value: firebaseCfgStr,
+                  onChange: (ev) => setFirebaseCfgStr(ev.target.value),
+                  className: 'w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono'
+                }),
+                e(
+                  'div',
+                  { className: 'flex flex-wrap gap-2' },
+                  e(
+                    'button',
+                    {
+                      onClick: () => connectFirebase(firebaseCfgStr),
+                      className: 'px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold'
+                    },
+                    'Save Config'
+                  ),
+                  !fbUser
+                    ? e(
+                        'button',
+                        {
+                          onClick: async () => {
+                            try {
+                              if (!window.firebase.apps.length) connectFirebase(firebaseCfgStr);
+                              await window.firebase.auth().signInWithPopup(new window.firebase.auth.GoogleAuthProvider());
+                              notify('Signed in with Google!');
+                            } catch (err) {
+                              notify('Sign-In failed: check Firebase Authorized Domains.');
+                            }
+                          },
+                          className: 'px-4 py-1.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
+                        },
+                        'Continue with Google'
+                      )
+                    : e(
+                        'button',
+                        {
+                          onClick: async () => {
+                            await window.firebase.auth().signOut();
+                            setFbUser(null);
+                            notify('Signed out.');
+                          },
+                          className: 'px-4 py-1.5 rounded-xl bg-rose-500/20 text-rose-500 font-bold text-xs'
+                        },
+                        `Sign Out (${fbUser.email})`
+                      )
+                )
+              ),
+              e(
+                'div',
+                { className: 'p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2' },
+                e('div', { className: 'text-xs font-mono font-extrabold text-sky-600 uppercase' }, '2. Instant Text Sync Code'),
+                e('textarea', {
+                  rows: 2,
+                  placeholder: 'Generate or paste a Sync Code...',
+                  value: syncCodeBox,
+                  onChange: (ev) => setSyncCodeBox(ev.target.value),
+                  className: 'w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono'
+                }),
+                e(
+                  'div',
+                  { className: 'flex gap-2' },
+                  e(
+                    'button',
+                    {
+                      onClick: () => {
+                        setSyncCodeBox(btoa(unescape(encodeURIComponent(JSON.stringify(state)))));
+                        notify('Sync Code generated!');
+                      },
+                      className: 'px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs'
+                    },
+                    'Generate Code'
+                  ),
+                  e(
+                    'button',
+                    {
+                      onClick: () => {
+                        try {
+                          const data = JSON.parse(decodeURIComponent(escape(atob(syncCodeBox.trim()))));
+                          setState({ ...DEFAULT_STATE, ...data, lastUpdated: Date.now() });
+                          setSyncModalOpen(false);
+                          notify('Restored from Sync Code!');
+                        } catch (err) {
+                          notify('Invalid Sync Code.');
+                        }
+                      },
+                      className: 'px-3.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-xs'
+                    },
+                    'Import Code'
+                  )
+                )
+              )
+            )
+          );
+
+        return e(
+          'div',
+          { className: 'min-h-screen flex flex-col pb-12' },
+          renderTopHud(),
+          e(
+            'main',
+            { className: 'max-w-7xl w-full mx-auto px-3 sm:px-6 pt-5 flex-1' },
+            activeTab === 'hub' && renderCampusHub(),
+            activeTab === 'binder' && renderBinderTab(),
+            activeTab === 'calendar' && renderCalendarTab(),
+            activeTab === 'assignments' && renderAssignmentsTab(),
+            activeTab === 'journal' && renderJournalTab()
+          ),
+          renderPodcastModal(),
+          renderTargetsModal(),
+          renderGoalModal(),
+          renderStoreModal(),
+          renderProfileModal(),
+          renderTimerModal(),
+          renderAbbyDrawer(),
+          renderSyncModal(),
+          toast &&
+            e(
+              'div',
+              {
+                className:
+                  'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-amber-400 text-amber-200 dark:text-slate-950 font-extrabold text-xs shadow-xl'
+              },
+              toast
+            )
+        );
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(e(App));
+      });
+    })();
+  </script>
+</body>
+</html>
