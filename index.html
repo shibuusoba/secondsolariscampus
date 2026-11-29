@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <!-- React 18 UMD (Pure ES6+ React.createElement, Zero Babel) -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react.production.min.js"></script>
   <!-- Firebase Compat SDKs for Google Account Sync -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -76,6 +76,132 @@
     .eq-bar {
       animation: podcastEqualizer 1.15s ease-in-out infinite;
     }
+
+    /* Springy Pop-Up & Micro-Interaction Animations */
+    @keyframes solarisPopIn {
+      0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+      }
+      65% {
+        opacity: 1;
+        transform: translateY(-2px) scale(1.015);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    @keyframes toastBouncePop {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 18px) scale(0.75);
+      }
+      60% {
+        opacity: 1;
+        transform: translate(-50%, -4px) scale(1.06);
+      }
+      100% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+    }
+    @keyframes sparkleFloat {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+      }
+      60% {
+        opacity: 1;
+        transform: translate(-50%, -135%) scale(1.25) rotate(14deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -195%) scale(0.85) rotate(24deg);
+      }
+    }
+    @keyframes abbyHop {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .solaris-pop-card {
+      animation: solarisPopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .solaris-toast-pop {
+      animation: toastBouncePop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .solaris-sparkle-burst {
+      animation: sparkleFloat 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .abby-hop-idle:hover {
+      animation: abbyHop 0.55s ease-in-out infinite;
+    }
+    .tactile-btn {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+    .tactile-btn:hover {
+      transform: translateY(-1px);
+    }
+    .tactile-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Rich Journal Editor Styling */
+    .solaris-journal-editor {
+      min-height: 170px;
+      line-height: 1.65;
+      outline: none;
+    }
+    .solaris-journal-editor:empty:before {
+      content: attr(data-placeholder);
+      color: #94a3b8;
+      pointer-events: none;
+    }
+    .solaris-journal-content h1 {
+      font-size: 1.3rem;
+      font-weight: 800;
+      margin: 0.45rem 0 0.25rem;
+    }
+    .solaris-journal-content h2 {
+      font-size: 1.1rem;
+      font-weight: 800;
+      margin: 0.4rem 0 0.2rem;
+    }
+    .solaris-journal-content h3 {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin: 0.35rem 0 0.15rem;
+    }
+    .solaris-journal-content ul {
+      list-style-type: disc;
+      padding-left: 1.35rem;
+      margin: 0.25rem 0;
+    }
+    .solaris-journal-content ol {
+      list-style-type: decimal;
+      padding-left: 1.35rem;
+      margin: 0.25rem 0;
+    }
+    .solaris-journal-content mark {
+      background-color: #fde047;
+      color: #0f172a;
+      padding: 0 3px;
+      border-radius: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .solaris-pop-card,
+      .solaris-toast-pop,
+      .solaris-sparkle-burst,
+      .abby-hop-idle:hover,
+      .eq-bar {
+        animation: none !important;
+      }
+      .tactile-btn {
+        transition: none !important;
+        transform: none !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-[#f8f6f0] text-slate-900 dark:bg-[#0b101b] dark:text-slate-100 solaris-bg-grid antialiased selection:bg-amber-400/30">
@@ -88,7 +214,7 @@
       const { useState, useEffect, useRef } = React;
 
       // =========================================================================
-      // 1. STORAGE KEYS & DEFAULT STATE
+      // 1. STORAGE KEYS & DEFAULT STATE (100% COMPATIBLE WITH EXISTING SYNC)
       // =========================================================================
       const STORAGE_KEY = 'second_solaris_school_planner_v4';
       const FIREBASE_CFG_KEY = 'second_solaris_firebase_cfg_v4';
@@ -104,6 +230,14 @@
         Sat: 'SATURDAY',
         Sun: 'SUNDAY'
       };
+
+      const FOCUS_PRESETS = [
+        { id: 'spark', label: '5m Spark', seconds: 300, mode: 'Focus Spark', badgeReward: 120, desc: 'Quick ignition burst' },
+        { id: 'pomodoro', label: '25m Focus', seconds: 1500, mode: 'Pomodoro Work', badgeReward: 250, desc: 'Classic Pomodoro sprint' },
+        { id: 'deep', label: '50m Deep Block', seconds: 3000, mode: 'Deep Block', badgeReward: 450, desc: 'Extended engineering focus' },
+        { id: 'break', label: '5m Break', seconds: 300, mode: 'Pomodoro Break', badgeReward: 50, desc: 'Stretch & hydrate reset' },
+        { id: 'reset', label: '15m Reset', seconds: 900, mode: 'Long Reset', badgeReward: 80, desc: 'Full recharge break' }
+      ];
 
       const DEFAULT_PODCAST_QUOTES = [
         {
@@ -161,9 +295,9 @@
       ];
 
       const DEFAULT_ASSIGNMENTS = [
-        { id: 'as-1', title: 'Complete Civil Engineering Problem Set #4', course: 'CE-302', due: 'Tomorrow', rewardBadges: 450, statBoost: 'Thinking', done: false },
-        { id: 'as-2', title: 'Summarize Midterm Formula Sheet (Ch. 1–4)', course: 'CE-301', due: 'Wed', rewardBadges: 350, statBoost: 'Knowledge', done: false },
-        { id: 'as-3', title: '25-Min Ignition Focus Block Without Phone', course: 'Habit Quest', due: 'Today', rewardBadges: 250, statBoost: 'Physique', done: false }
+        { id: 'as-1', title: 'Complete Civil Engineering Problem Set #4', course: 'CE-302', due: 'Tomorrow', dueDate: '', rewardBadges: 450, statBoost: 'Thinking', done: false, syncedToGCal: false },
+        { id: 'as-2', title: 'Summarize Midterm Formula Sheet (Ch. 1–4)', course: 'CE-301', due: 'Wed', dueDate: '', rewardBadges: 350, statBoost: 'Knowledge', done: false, syncedToGCal: false },
+        { id: 'as-3', title: '25-Min Ignition Focus Block Without Phone', course: 'Habit Quest', due: 'Today', dueDate: '', rewardBadges: 250, statBoost: 'Physique', done: false, syncedToGCal: false }
       ];
 
       const DEFAULT_JOURNAL = [
@@ -171,21 +305,21 @@
           id: 'jn-1',
           category: 'Daily Log',
           title: 'Solaris Terminal Online',
-          content: 'Set up my Semester Assessment & Midterms Stage Goal. Keeping fatigue low by taking short breaks and using 5-minute ignition blocks when starting feels heavy.',
+          content: '<p>Set up my Semester Assessment &amp; Midterms Stage Goal. Keeping fatigue low by taking short breaks and using <mark>5-minute ignition blocks</mark> when starting feels heavy.</p>',
           date: '11/29/2026'
         },
         {
           id: 'jn-2',
           category: 'Lecture Notes',
           title: 'Key Equilibrium & Load Takeaways',
-          content: 'Always isolate free-body diagrams first before writing equilibrium equations. Double check units (kN vs N) before plugging into final expressions.',
+          content: '<h2>Free-Body Diagrams First</h2><ul><li>Isolate the member before writing equilibrium equations.</li><li>Double check <b>units (kN vs N)</b> before plugging into final expressions.</li></ul>',
           date: '11/28/2026'
         },
         {
           id: 'jn-3',
           category: 'Resonance Thoughts',
           title: 'Consistency Over Perfection',
-          content: 'Even on low-energy evenings, clearing one small 5-minute block keeps the streak alive and builds real momentum.',
+          content: '<p>Even on low-energy evenings, <i>clearing one small 5-minute block</i> keeps the streak alive and builds real momentum.</p>',
           date: '11/27/2026'
         }
       ];
@@ -215,6 +349,11 @@
           campus: 'Startorch Academy · Second Solaris',
           motto: 'Steady steps before dawn.'
         },
+        googleCalendar: {
+          calendarId: '',
+          embedUrl: '',
+          showEmbed: true
+        },
         parameters: DEFAULT_PARAMETERS,
         podcastQuotes: DEFAULT_PODCAST_QUOTES,
         activeQuoteIndex: 0,
@@ -228,7 +367,7 @@
           {
             id: 'init-1',
             sender: 'abby',
-            text: 'Yo Shibu! Abby online and tuned into your Second Solaris terminal! Ask me what’s next on your agenda, check your Fatigue & Rank stats, or say "Add task: Review Ch. 3"!',
+            text: 'Yo Shibu! Abby online and tuned into your Second Solaris terminal! Ask me what’s next on your agenda, check your Fatigue & Rank stats, sync tasks to Google Calendar, or tap a quick button below!',
             time: 'Now'
           }
         ],
@@ -236,7 +375,7 @@
       };
 
       // =========================================================================
-      // 2. RANK CALCULATION & ABBY DIALOGUE / AI HELPERS
+      // 2. HELPERS: RANKS, ABBY REALITY LINES, GOOGLE CALENDAR LINKS, HTML SANITIZE
       // =========================================================================
       function computeRankLetter(current, target) {
         const ratio = target > 0 ? current / target : 0;
@@ -251,31 +390,109 @@
         const hour = new Date().getHours();
         const isLate = hour >= 22 || hour < 4;
         const firstName = state.profile.name || 'Shibu';
-        const lines = [
+        return [
           isLate
-            ? `Whoa, hold everything, ${firstName}! Your Fatigue is at ${state.fatigue}% and it is past 10 PM! Even my stomach is growling in protest—hit the Convenience Mart in your Backpack for a cup ramen or iced matcha right now!`
+            ? `Whoa, hold everything, ${firstName}! Your Fatigue is at ${state.fatigue}% and it is late! Even my stomach is growling in protest—hit the Convenience Mart in your Backpack for a cup ramen or iced matcha right now!`
             : `Heads up, ${firstName}! Your Fatigue is sitting at ${state.fatigue}% with ${state.badges.toLocaleString()} Badges ready. Keep your pace steady and grab a snack from the School Store if your focus dips!`,
           `Stage Goal check: "${state.stageGoal.title}" is at ${state.stageGoal.readiness}% Readiness (Due ${state.stageGoal.dueDate}). Knock out one time block today and we’ll push that gauge past the next milestone!`,
           `Look at your Student Parameters—Knowledge is at ${state.parameters[1]?.current || 128}/${state.parameters[1]?.target || 200}! Finish a quick assignment or 5-minute ignition sprint to level up your rank badge!`,
           `Hey ${firstName}, remember: you don’t have to clear the whole mountain in one jump. Five focused minutes right now beats zero—and after that, Konbini Mart snacks are totally on the table!`
         ];
-        return lines;
       }
 
+      function buildGoogleCalendarEmbedSrc(gcal) {
+        const rawUrl = (gcal?.embedUrl || '').trim();
+        if (rawUrl) {
+          if (rawUrl.includes('calendar.google.com/calendar/embed')) return rawUrl;
+          const srcMatch = rawUrl.match(/src=["']([^"']+)["']/i);
+          if (srcMatch && srcMatch[1]) return srcMatch[1];
+        }
+        const calId = (gcal?.calendarId || '').trim();
+        if (calId) {
+          return `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(calId)}&ctz=Asia%2FJakarta`;
+        }
+        return 'https://calendar.google.com/calendar/embed?showTitle=0&showPrint=0&showTabs=1&showCalendars=0&mode=WEEK&ctz=Asia%2FJakarta';
+      }
+
+      function computeEventDateRange(dueStr, customDateStr) {
+        const now = new Date();
+        let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0, 0);
+
+        if (customDateStr && /^\d{4}-\d{2}-\d{2}$/.test(customDateStr.trim())) {
+          const parts = customDateStr.trim().split('-').map(Number);
+          targetDate = new Date(parts[0], parts[1] - 1, parts[2], 18, 0, 0);
+        } else if (dueStr) {
+          const lower = dueStr.toLowerCase().trim();
+          if (lower.includes('tomorrow')) {
+            targetDate.setDate(targetDate.getDate() + 1);
+          } else if (!lower.includes('today')) {
+            const dayMap = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+            const prefix = lower.slice(0, 3);
+            if (Object.prototype.hasOwnProperty.call(dayMap, prefix)) {
+              const diff = (dayMap[prefix] - targetDate.getDay() + 7) % 7 || 7;
+              targetDate.setDate(targetDate.getDate() + diff);
+            }
+          }
+        }
+
+        const endDate = new Date(targetDate.getTime() + 60 * 60 * 1000);
+        const pad = (n) => String(n).padStart(2, '0');
+        const fmtUtc = (d) =>
+          `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+
+        return `${fmtUtc(targetDate)}/${fmtUtc(endDate)}`;
+      }
+
+      function createGoogleCalendarTaskUrl(assignment) {
+        const dates = computeEventDateRange(assignment.due, assignment.dueDate);
+        const title = `[${assignment.course || 'Quest'}] ${assignment.title}`;
+        const details = [
+          'Second Solaris School Planner Task Sync',
+          `Course: ${assignment.course || 'Academy'}`,
+          `Stat Boost: +8 ${assignment.statBoost || 'Knowledge'}`,
+          `Reward: +${assignment.rewardBadges || 300} Badges`,
+          `Due Label: ${assignment.due || 'Soon'}`
+        ].join('\n');
+
+        return (
+          'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+          `&text=${encodeURIComponent(title)}` +
+          `&dates=${dates}` +
+          `&details=${encodeURIComponent(details)}`
+        );
+      }
+
+      function normalizeJournalHtml(raw) {
+        if (!raw) return '';
+        if (/<[a-z][\s\S]*>/i.test(raw)) return raw;
+        return raw
+          .split(/\n+/)
+          .filter(Boolean)
+          .map((line) => `<p>${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
+          .join('');
+      }
+
+      function stripHtmlToText(html) {
+        const div = document.createElement('div');
+        div.innerHTML = html || '';
+        return (div.textContent || div.innerText || '').trim();
+      }
+
+      // =========================================================================
+      // 3. ABBY LOCAL & GEMINI AI ENGINE
+      // =========================================================================
       function generateLocalAbbyReply(inputText, state, helpers) {
         const raw = inputText.trim();
         const lower = raw.toLowerCase();
         const name = state.profile.name || 'Shibu';
 
-        // Command: Add task / assignment
         const addTaskMatch = raw.match(/^(?:add\s+(?:task|assignment|quest)\s*[:\-]?\s*)(.+)$/i);
         if (addTaskMatch && addTaskMatch[1]) {
           const title = addTaskMatch[1].trim();
           helpers.addAssignment(title);
-          return `Roger that, ${name}! I added "${title}" to your Assignments list (+300 Badges reward). Let’s crush it!`;
+          return `Roger that, ${name}! I added "${title}" to your Assignments (+300 Badges). You can also sync it straight to Google Calendar in the Assignments tab!`;
         }
 
-        // Command: Add quote to Pioneer Podcast
         const addQuoteMatch = raw.match(/^(?:add\s+quote\s*[:\-]?\s*)(.+)$/i);
         if (addQuoteMatch && addQuoteMatch[1]) {
           const parts = addQuoteMatch[1].split(' - ');
@@ -285,62 +502,69 @@
           return `Broadcast updated! Added "${qText}" — ${qSpeaker} right into Pioneer Podcast!`;
         }
 
-        // Command: Start 5m Timer
-        if (lower.includes('timer') || lower.includes('5m') || lower.includes('5 min') || lower.includes('ignition')) {
-          helpers.startIgnitionTimer('Abby 5-Min Ignition');
-          return `Firing up the 5-Minute Ignition Timer! Give me five focused minutes right now—no overthinking, just start!`;
+        if (lower.includes('5m') || lower.includes('5 min') || lower.includes('spark') || lower.includes('ignition')) {
+          helpers.startPresetTimer(300, 'Abby 5m Spark', 'Focus Spark');
+          return `Firing up a 5-Minute Spark right now! Five focused minutes—no pressure, just momentum!`;
         }
 
-        // Query: Schedule / Next / Agenda
+        if (lower.includes('pomodoro') || lower.includes('25m') || lower.includes('25 min')) {
+          helpers.startPresetTimer(1500, 'Abby Pomodoro Sprint', 'Pomodoro Work');
+          return `25-Minute Pomodoro locked in, ${name}! Stay locked on one target and earn snacks after!`;
+        }
+
+        if (lower.includes('timer') || lower.includes('focus')) {
+          return `Your timer is right under Pioneer Podcast! Try 5m Spark, 25m Focus (Pomodoro), 50m Deep Block, or 15m Reset—or tap "Start 5m Spark" below!`;
+        }
+
+        if (lower.includes('calendar') || lower.includes('sync') || lower.includes('gcal')) {
+          const unsynced = state.assignments.filter((a) => !a.done && !a.syncedToGCal).length;
+          return `Google Calendar is active in your Time Calendar tab, and you have ${unsynced} pending assignment(s) ready to sync to Google Calendar!`;
+        }
+
         if (lower.includes('next') || lower.includes('schedule') || lower.includes('agenda') || lower.includes('block')) {
           const dayBlocks = state.timeBlocks.filter((b) => b.day === state.selectedDay);
           const nextBlock = dayBlocks.find((b) => !b.done) || dayBlocks[0];
           if (nextBlock) {
-            return `On ${state.selectedDay}'s Time-Blocked Agenda, your next block is "${nextBlock.title}" (${nextBlock.start}–${nextBlock.end})${nextBlock.subtitle ? ' — ' + nextBlock.subtitle : ''}. Want me to launch a 5m Ignition Timer for it?`;
+            return `On ${state.selectedDay}'s agenda, your next block is "${nextBlock.title}" (${nextBlock.start}–${nextBlock.end})${nextBlock.subtitle ? ' — ' + nextBlock.subtitle : ''}.`;
           }
-          return `${state.selectedDay}'s agenda is open right now! You can add a block in Time Calendar or tackle one of your ${state.assignments.filter((a) => !a.done).length} pending assignments.`;
+          return `${state.selectedDay}'s agenda is open right now! Want to start a 25m Pomodoro block?`;
         }
 
-        // Query: Fatigue / Store / Badges
         if (lower.includes('fatigue') || lower.includes('tired') || lower.includes('store') || lower.includes('badge')) {
-          return `Your Fatigue is at ${state.fatigue}% and you’ve got ${state.badges.toLocaleString()} Badges saved up! If you’re feeling drained, open the School Store (Konbini Mart) for a Hot Cup Ramen (-12% Fatigue) or Iced Uji Matcha (-15% Fatigue)!`;
+          return `Fatigue is at ${state.fatigue}% with ${state.badges.toLocaleString()} Badges. Swing by the School Store for Hot Cup Ramen (-12% Fatigue) or Iced Uji Matcha (-15% Fatigue)!`;
         }
 
-        // Query: Tasks / Assignments
         if (lower.includes('task') || lower.includes('assignment') || lower.includes('homework') || lower.includes('left')) {
           const pending = state.assignments.filter((a) => !a.done);
-          if (pending.length === 0) {
-            return `Zero pending assignments left! You cleared the board, ${name}—time to celebrate at the School Store!`;
-          }
-          const summary = pending.slice(0, 3).map((a) => `• ${a.title} (+${a.rewardBadges} Badges)`).join('\n');
-          return `You’ve got ${pending.length} assignment(s) queued:\n${summary}`;
+          if (pending.length === 0) return `All assignments cleared, ${name}! Zero pending tasks left!`;
+          return `You have ${pending.length} pending assignment(s):\n${pending.slice(0, 4).map((a) => `• ${a.title} (${a.course} · +${a.rewardBadges})`).join('\n')}`;
         }
 
-        // Query: Parameters / Rank / Stage Goal
-        if (lower.includes('rank') || lower.includes('param') || lower.includes('stat') || lower.includes('goal')) {
+        if (lower.includes('rank') || lower.includes('param') || lower.includes('stat') || lower.includes('goal') || lower.includes('journal')) {
           const statsLine = state.parameters
             .map((p) => `${p.label}: ${p.current}/${p.target} (${computeRankLetter(p.current, p.target).letter})`)
             .join(' · ');
-          return `Stage Goal "${state.stageGoal.title}" is at ${state.stageGoal.readiness}% Readiness (Due ${state.stageGoal.dueDate}).\nParameters: ${statsLine}`;
+          return `Stage Goal "${state.stageGoal.title}" is at ${state.stageGoal.readiness}% Readiness.\nParameters: ${statsLine}\nJournal logs saved: ${state.journalEntries.length}.`;
         }
 
-        return `I’m right here with you, ${name}! Try asking:\n• "What's next on my agenda?"\n• "How's my fatigue & badges?"\n• "Check my rank parameters"\n• "Add task: Finish lab report"\n• "Start 5m timer"\n(You can also paste a free Gemini API key in my ⚙️ AI Key tab for full conversational AI!)`;
+        return `I’m right beside you, ${name}! Tap a quick action chip below or ask me about your agenda, fatigue, rank stats, Pomodoro timer, or Google Calendar assignment sync!`;
       }
 
-      async function queryGeminiAbby(userPrompt, state, apiKey) {
-        const pending = state.assignments.filter((a) => !a.done).map((a) => a.title).join(', ') || 'None';
+      async function queryGeminiAbby(userPrompt, state, timerInfo, apiKey) {
+        const pending = state.assignments.filter((a) => !a.done).map((a) => `${a.title} [${a.syncedToGCal ? 'GCal Synced' : 'Unsynced'}]`).join(', ') || 'None';
         const agenda = state.timeBlocks
           .filter((b) => b.day === state.selectedDay)
           .map((b) => `${b.start}-${b.end} ${b.title}`)
           .join('; ');
         const params = state.parameters.map((p) => `${p.label} ${p.current}/${p.target}`).join(', ');
+        const latestJournal = state.journalEntries[0]?.title || 'None';
 
         const sys =
-          `You are Abby, the playful, fiercely loyal, snack-loving floating companion from Wuthering Waves, assisting ${state.profile.name} (${state.profile.major}) inside "Second Solaris School Planner". ` +
-          `Keep replies warm, concise (2-4 sentences), encouraging, and in character. ` +
-          `Live Context -> Fatigue: ${state.fatigue}%, Badges: ${state.badges}, Streak: ${state.streak} days, ` +
-          `Stage Goal: "${state.stageGoal.title}" (${state.stageGoal.readiness}% readiness, due ${state.stageGoal.dueDate}), ` +
-          `Parameters: [${params}], ${state.selectedDay} Agenda: [${agenda}], Pending Assignments: [${pending}].`;
+          `You are Abby, the cheerful, loyal, snack-loving floating companion from Wuthering Waves, helping ${state.profile.name} (${state.profile.major}) in "Second Solaris School Planner". ` +
+          `Reply warmly, playfully, and concisely (2-4 sentences). ` +
+          `Live State -> Fatigue: ${state.fatigue}%, Badges: ${state.badges}, Streak: ${state.streak}d, ` +
+          `Timer: ${timerInfo}, Stage Goal: "${state.stageGoal.title}" (${state.stageGoal.readiness}%, due ${state.stageGoal.dueDate}), ` +
+          `Parameters: [${params}], ${state.selectedDay} Agenda: [${agenda}], Assignments: [${pending}], Latest Journal: "${latestJournal}".`;
 
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -355,11 +579,11 @@
         );
         if (!res.ok) throw new Error('Gemini API error');
         const json = await res.json();
-        return json?.candidates?.[0]?.content?.parts?.[0]?.text || 'My frequency blipped—try asking again!';
+        return json?.candidates?.[0]?.content?.parts?.[0]?.text || 'My frequency blipped—try again!';
       }
 
       // =========================================================================
-      // 3. CLASSIC ABBY SQUARE BADGE AVATAR (MATCHING SCREENSHOT)
+      // 4. ABBY SQUARE BADGE AVATAR
       // =========================================================================
       function AbbySquareBadge({ size = 54, thinking = false }) {
         return e(
@@ -367,15 +591,13 @@
           {
             style: { width: size + 'px', height: size + 'px' },
             className:
-              'shrink-0 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-300 dark:border-amber-500/50 shadow-xs flex items-center justify-center p-1 select-none'
+              'abby-hop-idle shrink-0 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-300 dark:border-amber-500/50 shadow-xs flex items-center justify-center p-1 select-none'
           },
           e(
             'svg',
             { viewBox: '0 0 64 64', className: 'w-full h-full' },
-            // Little Wing Ears
             e('path', { d: 'M12 16 L22 22 L14 28 Z', fill: '#fde68a', stroke: '#f59e0b', strokeWidth: '2' }),
             e('path', { d: 'M52 16 L42 22 L50 28 Z', fill: '#fde68a', stroke: '#f59e0b', strokeWidth: '2' }),
-            // Square-Rounded Plush Head
             e('rect', {
               x: 13,
               y: 16,
@@ -386,9 +608,7 @@
               stroke: '#fbbf24',
               strokeWidth: '2.5'
             }),
-            // Forehead Diamond Crest
             e('polygon', { points: '32,19 35,24 32,28 29,24', fill: '#38bdf8' }),
-            // Eyes
             thinking
               ? e(
                   'g',
@@ -404,10 +624,8 @@
                   e('circle', { cx: 25, cy: 33, r: 1.1, fill: '#ffffff' }),
                   e('circle', { cx: 41, cy: 33, r: 1.1, fill: '#ffffff' })
                 ),
-            // Rosy Cheeks
             e('ellipse', { cx: 19, cy: 39, rx: 3, ry: 1.8, fill: '#fda4af', opacity: '0.8' }),
             e('ellipse', { cx: 45, cy: 39, rx: 3, ry: 1.8, fill: '#fda4af', opacity: '0.8' }),
-            // Cute Cat/Abby Mouth
             e('path', {
               d: 'M27 41 Q29.5 44 32 41 Q34.5 44 37 41',
               fill: 'none',
@@ -420,7 +638,7 @@
       }
 
       // =========================================================================
-      // 4. MAIN APPLICATION
+      // 5. MAIN APPLICATION
       // =========================================================================
       function App() {
         const [state, setState] = useState(() => {
@@ -433,16 +651,22 @@
               ...parsed,
               stageGoal: { ...DEFAULT_STATE.stageGoal, ...(parsed.stageGoal || {}) },
               profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
+              googleCalendar: { ...DEFAULT_STATE.googleCalendar, ...(parsed.googleCalendar || {}) },
               parameters: Array.isArray(parsed.parameters) && parsed.parameters.length ? parsed.parameters : DEFAULT_PARAMETERS,
-              podcastQuotes: Array.isArray(parsed.podcastQuotes) && parsed.podcastQuotes.length ? parsed.podcastQuotes : DEFAULT_PODCAST_QUOTES
+              podcastQuotes: Array.isArray(parsed.podcastQuotes) && parsed.podcastQuotes.length ? parsed.podcastQuotes : DEFAULT_PODCAST_QUOTES,
+              journalEntries: Array.isArray(parsed.journalEntries)
+                ? parsed.journalEntries.map((j) => ({ ...j, content: normalizeJournalHtml(j.content) }))
+                : DEFAULT_JOURNAL
             };
           } catch (err) {
             return DEFAULT_STATE;
           }
         });
 
-        const [activeTab, setActiveTab] = useState('hub'); // 'hub' | 'binder' | 'calendar' | 'assignments' | 'journal'
+        const [activeTab, setActiveTab] = useState('hub');
+        const [animTick, setAnimTick] = useState(0);
         const [toast, setToast] = useState(null);
+        const [bursts, setBursts] = useState([]);
         const [clockNow, setClockNow] = useState(() => new Date());
 
         useEffect(() => {
@@ -469,16 +693,80 @@
           }
         }, [state.theme]);
 
-        // Persist State
+        // Persist State to localStorage
         useEffect(() => {
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           } catch (err) {}
         }, [state]);
 
-        const notify = (msg) => {
-          setToast(msg);
-          setTimeout(() => setToast((p) => (p === msg ? null : p)), 3000);
+        const triggerPopBurst = (emoji = '✨', x = window.innerWidth * 0.5, y = window.innerHeight * 0.35) => {
+          const id = 'b-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+          setBursts((prev) => [...prev.slice(-10), { id, emoji, x, y }]);
+          setTimeout(() => {
+            setBursts((prev) => prev.filter((item) => item.id !== id));
+          }, 900);
+        };
+
+        const notify = (msg, emoji = '✦') => {
+          setToast({ id: Date.now(), msg, emoji });
+          triggerPopBurst(emoji);
+          setTimeout(() => {
+            setToast((curr) => (curr && curr.msg === msg ? null : curr));
+          }, 3000);
+        };
+
+        const switchTab = (tabId, ev) => {
+          setActiveTab(tabId);
+          setAnimTick((n) => n + 1);
+          if (ev && ev.clientX) triggerPopBurst('⚡', ev.clientX, ev.clientY);
+        };
+
+        // Built-In Focus & Pomodoro Timer (Right Under Pioneer Podcast)
+        const [timerPresetId, setTimerPresetId] = useState('spark');
+        const [timerSeconds, setTimerSeconds] = useState(300);
+        const [timerRunning, setTimerRunning] = useState(false);
+        const [timerLabel, setTimerLabel] = useState('5m Spark');
+        const [timerMode, setTimerMode] = useState('Focus Spark');
+        const [completedSessions, setCompletedSessions] = useState(0);
+
+        useEffect(() => {
+          if (!timerRunning) return;
+          const id = setInterval(() => {
+            setTimerSeconds((sec) => {
+              if (sec <= 1) {
+                setTimerRunning(false);
+                const preset = FOCUS_PRESETS.find((p) => p.id === timerPresetId) || FOCUS_PRESETS[0];
+                const isBreak = preset.mode.toLowerCase().includes('break') || preset.mode.toLowerCase().includes('reset');
+                setCompletedSessions((c) => c + 1);
+                setState((s) => ({
+                  ...s,
+                  badges: s.badges + preset.badgeReward,
+                  fatigue: isBreak
+                    ? Math.max(0, s.fatigue - 6)
+                    : Math.min(100, s.fatigue + 3),
+                  parameters: s.parameters.map((p) =>
+                    !isBreak && p.id === 'thinking' ? { ...p, current: p.current + 3 } : p
+                  ),
+                  lastUpdated: Date.now()
+                }));
+                notify(`${preset.label} complete! +${preset.badgeReward} Badges!`, '🎉');
+                return 0;
+              }
+              return sec - 1;
+            });
+          }, 1000);
+          return () => clearInterval(id);
+        }, [timerRunning, timerPresetId]);
+
+        const applyTimerPreset = (preset, autoStart = false, ev) => {
+          setTimerPresetId(preset.id);
+          setTimerSeconds(preset.seconds);
+          setTimerLabel(preset.label);
+          setTimerMode(preset.mode);
+          setTimerRunning(autoStart);
+          if (ev && ev.clientX) triggerPopBurst(autoStart ? '🔥' : '⏱️', ev.clientX, ev.clientY);
+          if (autoStart) notify(`Started ${preset.label} (${preset.mode})!`, '🔥');
         };
 
         // Modals & Drawers
@@ -489,39 +777,6 @@
         const [targetsModalOpen, setTargetsModalOpen] = useState(false);
         const [goalModalOpen, setGoalModalOpen] = useState(false);
         const [podcastModalOpen, setPodcastModalOpen] = useState(false);
-
-        // 5-Minute Ignition Timer State
-        const [timerModalOpen, setTimerModalOpen] = useState(false);
-        const [timerSeconds, setTimerSeconds] = useState(300);
-        const [timerRunning, setTimerRunning] = useState(false);
-        const [timerTitle, setTimerTitle] = useState('5-Minute Ignition Focus');
-
-        useEffect(() => {
-          if (!timerRunning) return;
-          const id = setInterval(() => {
-            setTimerSeconds((sec) => {
-              if (sec <= 1) {
-                setTimerRunning(false);
-                setState((s) => ({
-                  ...s,
-                  badges: s.badges + 200,
-                  lastUpdated: Date.now()
-                }));
-                notify('5-Minute Ignition Complete! +200 Resonance Badges!');
-                return 0;
-              }
-              return sec - 1;
-            });
-          }, 1000);
-          return () => clearInterval(id);
-        }, [timerRunning]);
-
-        const launchIgnitionTimer = (title = '5-Minute Ignition Focus') => {
-          setTimerTitle(title);
-          setTimerSeconds(300);
-          setTimerRunning(true);
-          setTimerModalOpen(true);
-        };
 
         // Pioneer Podcast Quote Modal Drafts
         const [editingQuoteId, setEditingQuoteId] = useState(null);
@@ -550,7 +805,7 @@
 
         const saveQuote = () => {
           if (!quoteDraftText.trim()) {
-            notify('Please enter a quote first.');
+            notify('Please enter a quote first.', '💬');
             return;
           }
           const speakerClean = quoteDraftSpeaker.trim() || state.profile.name || 'Rover';
@@ -572,7 +827,7 @@
             return { ...prev, podcastQuotes: nextList, activeQuoteIndex: nextIdx, lastUpdated: Date.now() };
           });
           setPodcastModalOpen(false);
-          notify(editingQuoteId ? 'Pioneer Podcast quote updated!' : 'New quote added to Pioneer Podcast!');
+          notify(editingQuoteId ? 'Podcast quote updated!' : 'Added quote to Pioneer Podcast!', '🎙️');
         };
 
         // Abby Personal AI Chat Drawer State
@@ -601,18 +856,20 @@
           };
           setState((s) => ({
             ...s,
-            abbyChatHistory: [...s.abbyChatHistory.slice(-30), userMsg],
+            abbyChatHistory: [...s.abbyChatHistory.slice(-34), userMsg],
             lastUpdated: Date.now()
           }));
 
           setAbbyThinking(true);
+          const timerSnapshot = `${timerLabel} (${Math.floor(timerSeconds / 60)}:${String(timerSeconds % 60).padStart(2, '0')}, ${timerRunning ? 'running' : 'paused'})`;
+
           const helpers = {
             addAssignment: (title) => {
               setState((s) => ({
                 ...s,
                 assignments: [
                   ...s.assignments,
-                  { id: 'as-' + Date.now(), title, course: 'Abby Quest', due: 'Today', rewardBadges: 300, statBoost: 'Knowledge', done: false }
+                  { id: 'as-' + Date.now(), title, course: 'Abby Quest', due: 'Today', dueDate: '', rewardBadges: 300, statBoost: 'Knowledge', done: false, syncedToGCal: false }
                 ],
                 lastUpdated: Date.now()
               }));
@@ -623,23 +880,28 @@
                 return { ...s, podcastQuotes: updated, activeQuoteIndex: updated.length - 1, lastUpdated: Date.now() };
               });
             },
-            startIgnitionTimer: launchIgnitionTimer
+            startPresetTimer: (secs, lbl, modeName) => {
+              setTimerSeconds(secs);
+              setTimerLabel(lbl);
+              setTimerMode(modeName);
+              setTimerRunning(true);
+            }
           };
 
           try {
             let reply = '';
             const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
-            const isCommand = /^(add\s+(task|assignment|quest|quote)|start\s+5m|timer)/i.test(text);
+            const isCommand = /^(add\s+(task|assignment|quest|quote)|start\s+5m|pomodoro|timer)/i.test(text);
             if (savedKey && !isCommand) {
-              reply = await queryGeminiAbby(text, state, savedKey);
+              reply = await queryGeminiAbby(text, state, timerSnapshot, savedKey);
             } else {
-              await new Promise((r) => setTimeout(r, 280));
+              await new Promise((r) => setTimeout(r, 240));
               reply = generateLocalAbbyReply(text, state, helpers);
             }
             setState((s) => ({
               ...s,
               abbyChatHistory: [
-                ...s.abbyChatHistory.slice(-30),
+                ...s.abbyChatHistory.slice(-34),
                 {
                   id: 'a-' + (Date.now() + 1),
                   sender: 'abby',
@@ -654,7 +916,7 @@
             setState((s) => ({
               ...s,
               abbyChatHistory: [
-                ...s.abbyChatHistory.slice(-30),
+                ...s.abbyChatHistory.slice(-34),
                 {
                   id: 'a-' + (Date.now() + 2),
                   sender: 'abby',
@@ -669,7 +931,7 @@
           }
         };
 
-        // Firebase Cloud Sync State
+        // Firebase Cloud Sync State (Preserving exact solaris_planners/{uid} structure)
         const [firebaseCfgStr, setFirebaseCfgStr] = useState(() => localStorage.getItem(FIREBASE_CFG_KEY) || '');
         const [fbUser, setFbUser] = useState(null);
         const [fbStatus, setFbStatus] = useState('Local Browser Storage');
@@ -686,7 +948,7 @@
             if (i1 !== -1 && i2 !== -1) cleaned = cleaned.slice(i1, i2 + 1);
             const cfg = Function('"use strict";return (' + cleaned + ')')();
             if (!cfg.apiKey || !cfg.projectId) {
-              notify('Missing apiKey or projectId in Firebase config.');
+              notify('Missing apiKey or projectId in Firebase config.', '⚠️');
               return;
             }
             localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(cfg));
@@ -706,7 +968,15 @@
                     const incoming = snap.data().payload;
                     remoteLock.current = true;
                     setState((prev) =>
-                      (incoming.lastUpdated || 0) > (prev.lastUpdated || 0) ? { ...DEFAULT_STATE, ...incoming } : prev
+                      (incoming.lastUpdated || 0) > (prev.lastUpdated || 0)
+                        ? {
+                            ...DEFAULT_STATE,
+                            ...incoming,
+                            journalEntries: Array.isArray(incoming.journalEntries)
+                              ? incoming.journalEntries.map((j) => ({ ...j, content: normalizeJournalHtml(j.content) }))
+                              : prev.journalEntries
+                          }
+                        : prev
                     );
                     setTimeout(() => {
                       remoteLock.current = false;
@@ -716,7 +986,7 @@
               }
             });
           } catch (err) {
-            notify('Could not parse Firebase config.');
+            notify('Could not parse Firebase config.', '⚠️');
           }
         };
 
@@ -738,6 +1008,24 @@
           }
         }, [state, fbUser]);
 
+        const forceSyncNow = async () => {
+          const updated = { ...state, lastUpdated: Date.now() };
+          setState(updated);
+          if (fbUser && fbDbRef.current) {
+            try {
+              await fbDbRef.current
+                .collection('solaris_planners')
+                .doc(fbUser.uid)
+                .set({ payload: updated, updatedAt: Date.now() }, { merge: true });
+              notify('Cloud sync pushed to Firestore!', '☁️');
+            } catch (err) {
+              notify('Cloud push failed—check Firestore rules.', '⚠️');
+            }
+          } else {
+            notify('Saved locally (sign in with Google for cloud sync).', '💾');
+          }
+        };
+
         // Tab Sub-Form States
         const [binderSheetFilter, setBinderSheetFilter] = useState('All');
         const [newBinderTitle, setNewBinderTitle] = useState('');
@@ -749,16 +1037,71 @@
         const [newBlockStart, setNewBlockStart] = useState('09:00');
         const [newBlockEnd, setNewBlockEnd] = useState('10:30');
         const [newBlockType, setNewBlockType] = useState('study');
+        const [gcalConfigOpen, setGcalConfigOpen] = useState(false);
 
         const [newAssignTitle, setNewAssignTitle] = useState('');
         const [newAssignCourse, setNewAssignCourse] = useState('CE-302');
         const [newAssignDue, setNewAssignDue] = useState('Tomorrow');
+        const [newAssignDueDate, setNewAssignDueDate] = useState('');
         const [newAssignStat, setNewAssignStat] = useState('Knowledge');
+        const [autoOpenGcalOnAdd, setAutoOpenGcalOnAdd] = useState(false);
 
         const [journalFilter, setJournalFilter] = useState('All');
         const [journalCat, setJournalCat] = useState('Daily Log');
         const [journalTitle, setJournalTitle] = useState('');
-        const [journalBody, setJournalBody] = useState('');
+        const [editingJournalId, setEditingJournalId] = useState(null);
+        const journalEditorRef = useRef(null);
+
+        const runJournalCmd = (cmd, value) => {
+          if (journalEditorRef.current) journalEditorRef.current.focus();
+          try {
+            document.execCommand(cmd, false, value || null);
+          } catch (err) {}
+          triggerPopBurst('✍️');
+        };
+
+        const applyHeadingBlock = (tag) => {
+          if (journalEditorRef.current) journalEditorRef.current.focus();
+          try {
+            document.execCommand('formatBlock', false, tag);
+          } catch (err) {}
+          triggerPopBurst('H');
+        };
+
+        const applyHighlightMarker = () => {
+          if (journalEditorRef.current) journalEditorRef.current.focus();
+          try {
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+              const range = sel.getRangeAt(0);
+              const parentMark = range.commonAncestorContainer.parentElement?.closest('mark');
+              if (parentMark) {
+                const textNode = document.createTextNode(parentMark.textContent || '');
+                parentMark.parentNode.replaceChild(textNode, parentMark);
+              } else {
+                const mark = document.createElement('mark');
+                range.surroundContents(mark);
+                sel.removeAllRanges();
+              }
+            } else {
+              document.execCommand('hiliteColor', false, '#fde047');
+            }
+          } catch (err) {
+            try {
+              document.execCommand('hiliteColor', false, '#fde047');
+            } catch (e2) {}
+          }
+          triggerPopBurst('🖍️');
+        };
+
+        const clearJournalFormatting = () => {
+          if (journalEditorRef.current) journalEditorRef.current.focus();
+          try {
+            document.execCommand('removeFormat', false, null);
+            document.execCommand('formatBlock', false, 'P');
+          } catch (err) {}
+          notify('Cleared formatting on selection.', '✨');
+        };
 
         // =====================================================================
         // TOP HUD HEADER (WIDER TOP-LEFT DATE PILL + NAV + SUB-HUD BAR)
@@ -779,7 +1122,6 @@
             e(
               'div',
               { className: 'max-w-7xl mx-auto space-y-2.5' },
-              // Row 1: Wider Top-Left Date Pill + Main Navigation Tabs
               e(
                 'div',
                 { className: 'flex flex-wrap items-center gap-3' },
@@ -808,10 +1150,7 @@
                   ),
                   e(
                     'div',
-                    {
-                      className:
-                        'w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-sm shrink-0'
-                    },
+                    { className: 'w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-sm shrink-0' },
                     clockNow.getHours() >= 18 || clockNow.getHours() < 6 ? '🌙' : '☀️'
                   )
                 ),
@@ -834,9 +1173,9 @@
                       'button',
                       {
                         key: tab.id,
-                        onClick: () => setActiveTab(tab.id),
+                        onClick: (ev) => switchTab(tab.id, ev),
                         className:
-                          'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ' +
+                          'tactile-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ' +
                           (activeTab === tab.id
                             ? 'bg-sky-600 text-white shadow-xs'
                             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800')
@@ -862,7 +1201,6 @@
               e(
                 'div',
                 { className: 'flex flex-wrap items-center gap-2' },
-                // Theme Switcher
                 e(
                   'div',
                   {
@@ -878,9 +1216,12 @@
                       'button',
                       {
                         key: m.id,
-                        onClick: () => setState((s) => ({ ...s, theme: m.id })),
+                        onClick: (ev) => {
+                          setState((s) => ({ ...s, theme: m.id }));
+                          triggerPopBurst(m.icon, ev.clientX, ev.clientY);
+                        },
                         className:
-                          'flex items-center gap-1 px-2.5 py-1 rounded-full transition ' +
+                          'tactile-btn flex items-center gap-1 px-2.5 py-1 rounded-full ' +
                           (state.theme === m.id
                             ? 'bg-amber-400 text-slate-950 shadow-2xs'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white')
@@ -891,50 +1232,49 @@
                   )
                 ),
 
-                // Fatigue % Pill
                 e(
                   'button',
                   {
                     onClick: () => setStoreModalOpen(true),
                     title: 'Click to open School Store & reduce Fatigue',
                     className:
-                      'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 text-xs font-bold text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                      'tactile-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 text-xs font-bold text-emerald-700 dark:text-emerald-300 shadow-2xs'
                   },
                   e('span', null, state.fatigue > 60 ? '😵‍💫' : '😊'),
                   e('span', null, `Fatigue ${state.fatigue}%`)
                 ),
 
-                // Resonance Badges Pill
                 e(
                   'button',
                   {
                     onClick: () => setStoreModalOpen(true),
                     className:
-                      'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-600/50 text-xs font-mono font-extrabold text-amber-800 dark:text-amber-300 shadow-2xs'
+                      'tactile-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-600/50 text-xs font-mono font-extrabold text-amber-800 dark:text-amber-300 shadow-2xs'
                   },
                   e('span', null, '🪙'),
                   e('span', null, state.badges.toLocaleString())
                 ),
 
-                // Account & Sync Pill
                 e(
                   'button',
                   {
                     onClick: () => setSyncModalOpen(true),
                     className:
-                      'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800/70 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-800 transition'
+                      'tactile-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800/70 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-800'
                   },
                   e('span', null, fbUser ? '🟢' : '☁️'),
                   e('span', null, fbUser ? 'Google Synced' : 'Account & Sync')
                 ),
 
-                // Abby AI Personal Chat Assistant Trigger
                 e(
                   'button',
                   {
-                    onClick: () => setAbbyDrawerOpen(true),
+                    onClick: (ev) => {
+                      setAbbyDrawerOpen(true);
+                      triggerPopBurst('💛', ev.clientX, ev.clientY);
+                    },
                     className:
-                      'ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold text-xs shadow-xs transition'
+                      'tactile-btn ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold text-xs shadow-xs'
                   },
                   e('span', null, '✦'),
                   e('span', null, 'Chat with Abby AI')
@@ -944,7 +1284,7 @@
           );
 
         // =====================================================================
-        // CAMPUS HUB VIEW (EXACT SCREENSHOT LAYOUT + RESTORED CARDS + PODCAST)
+        // CAMPUS HUB VIEW (WITH BUILT-IN POMODORO / 5-MIN TIMER UNDER PODCAST)
         // =====================================================================
         const renderCampusHub = () => {
           const abbyLines = getAbbyRealityLines(state);
@@ -952,21 +1292,24 @@
           const dayBlocks = state.timeBlocks.filter((b) => b.day === state.selectedDay);
           const clearedCount = dayBlocks.filter((b) => b.done).length;
 
+          const activePreset = FOCUS_PRESETS.find((p) => p.id === timerPresetId) || FOCUS_PRESETS[0];
+          const totalSecs = Math.max(1, activePreset.seconds);
+          const timerPct = Math.min(100, Math.max(0, Math.round(((totalSecs - timerSeconds) / totalSecs) * 100)));
+          const minsFormatted = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+          const secsFormatted = String(timerSeconds % 60).padStart(2, '0');
+
           return e(
             'div',
-            { className: 'space-y-5' },
-            // -----------------------------------------------------------------
+            { key: 'hub-' + animTick, className: 'space-y-5 solaris-pop-card' },
             // ROW 1: ABBY REALITY CHECK (LEFT) + STAGE GOAL (RIGHT)
-            // -----------------------------------------------------------------
             e(
               'div',
               { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
-              // Left (7 cols): ABBY REALITY CHECK CARD (RESTORED)
               e(
                 'div',
                 {
                   className:
-                    'lg:col-span-7 rounded-2xl p-5 bg-[#fff5f6] dark:bg-[#23141b] border-2 border-rose-200 dark:border-rose-500/40 shadow-xs flex flex-col justify-between gap-3'
+                    'solaris-pop-card lg:col-span-7 rounded-2xl p-5 bg-[#fff5f6] dark:bg-[#23141b] border-2 border-rose-200 dark:border-rose-500/40 shadow-xs flex flex-col justify-between gap-3'
                 },
                 e(
                   'div',
@@ -989,13 +1332,14 @@
                       e(
                         'button',
                         {
-                          onClick: () =>
+                          onClick: (ev) => {
                             setState((s) => ({
                               ...s,
                               abbyLineIndex: (s.abbyLineIndex + 1) % abbyLines.length
-                            })),
-                          className:
-                            'text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline shrink-0'
+                            }));
+                            triggerPopBurst('💬', ev.clientX, ev.clientY);
+                          },
+                          className: 'tactile-btn text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline shrink-0'
                         },
                         'Next line ▸'
                       )
@@ -1015,7 +1359,7 @@
                     {
                       onClick: () => setStoreModalOpen(true),
                       className:
-                        'inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-2xs transition'
+                        'tactile-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-2xs'
                     },
                     e('span', null, 'Open School Store'),
                     e('span', null, '🏪')
@@ -1025,19 +1369,18 @@
                     {
                       onClick: () => setAbbyDrawerOpen(true),
                       className:
-                        'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900 border border-rose-200 dark:border-rose-500/40 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 transition'
+                        'tactile-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900 border border-rose-200 dark:border-rose-500/40 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50'
                     },
                     '💬 Ask Abby AI'
                   )
                 )
               ),
 
-              // Right (5 cols): STAGE GOAL CARD
               e(
                 'div',
                 {
                   className:
-                    'lg:col-span-5 rounded-2xl p-5 bg-[#f2f9ff] dark:bg-[#111e2e] border-2 border-sky-200 dark:border-sky-500/40 shadow-xs flex flex-col justify-between gap-3'
+                    'solaris-pop-card lg:col-span-5 rounded-2xl p-5 bg-[#f2f9ff] dark:bg-[#111e2e] border-2 border-sky-200 dark:border-sky-500/40 shadow-xs flex flex-col justify-between gap-3'
                 },
                 e(
                   'div',
@@ -1066,7 +1409,7 @@
                         {
                           onClick: () => setGoalModalOpen(true),
                           title: 'Edit Stage Goal',
-                          className: 'text-xs text-slate-500 hover:text-sky-600 dark:text-slate-400'
+                          className: 'tactile-btn text-xs text-slate-500 hover:text-sky-600 dark:text-slate-400'
                         },
                         '✏️'
                       )
@@ -1102,7 +1445,7 @@
                   e(
                     'button',
                     {
-                      onClick: () => {
+                      onClick: (ev) => {
                         setState((s) => ({
                           ...s,
                           stageGoal: {
@@ -1112,18 +1455,19 @@
                           badges: s.badges + 100,
                           lastUpdated: Date.now()
                         }));
-                        notify('+10% Prep Progress logged (+100 Badges)!');
+                        triggerPopBurst('🚀', ev.clientX, ev.clientY);
+                        notify('+10% Prep Progress logged (+100 Badges)!', '🚀');
                       },
                       className:
-                        'px-3.5 py-1.5 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-2xs transition'
+                        'tactile-btn px-3.5 py-1.5 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-2xs'
                     },
                     '+10% Prep Progress'
                   ),
                   e(
                     'button',
                     {
-                      onClick: () => setActiveTab('calendar'),
-                      className: 'text-xs font-bold text-sky-700 dark:text-sky-300 hover:underline'
+                      onClick: (ev) => switchTab('calendar', ev),
+                      className: 'tactile-btn text-xs font-bold text-sky-700 dark:text-sky-300 hover:underline'
                     },
                     'Open Time Calendar →'
                   )
@@ -1131,18 +1475,15 @@
               )
             ),
 
-            // -----------------------------------------------------------------
-            // ROW 2: WELCOME & DAY AGENDA (LEFT) + PIONEER PODCAST (RIGHT)
-            // -----------------------------------------------------------------
+            // ROW 2: WELCOME & DAY AGENDA (LEFT) + PIONEER PODCAST & FOCUS/POMODORO TIMER (RIGHT)
             e(
               'div',
               { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
-              // Left (8 cols): Welcome Desk + Mon-Sun Selector + Time-Blocked Agenda
               e(
                 'div',
                 {
                   className:
-                    'lg:col-span-8 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4'
+                    'solaris-pop-card lg:col-span-8 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4'
                 },
                 e(
                   'div',
@@ -1169,7 +1510,6 @@
                   )
                 ),
 
-                // Unclipped Mon–Sun Day Pills
                 e(
                   'div',
                   { className: 'flex flex-wrap items-center gap-1.5' },
@@ -1178,9 +1518,12 @@
                       'button',
                       {
                         key: d,
-                        onClick: () => setState((s) => ({ ...s, selectedDay: d })),
+                        onClick: (ev) => {
+                          setState((s) => ({ ...s, selectedDay: d }));
+                          triggerPopBurst('📅', ev.clientX, ev.clientY);
+                        },
                         className:
-                          'px-3.5 py-1.5 rounded-xl text-xs font-bold transition ' +
+                          'tactile-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ' +
                           (state.selectedDay === d
                             ? 'bg-sky-600 text-white shadow-2xs'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700')
@@ -1190,7 +1533,6 @@
                   )
                 ),
 
-                // Selected Day's Time-Blocked Agenda
                 e(
                   'div',
                   { className: 'pt-2 border-t border-slate-100 dark:border-slate-800' },
@@ -1205,8 +1547,8 @@
                     e(
                       'button',
                       {
-                        onClick: () => setActiveTab('calendar'),
-                        className: 'text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline'
+                        onClick: (ev) => switchTab('calendar', ev),
+                        className: 'tactile-btn text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline'
                       },
                       '+ Edit in Time Calendar →'
                     )
@@ -1225,17 +1567,21 @@
                             'div',
                             {
                               key: blk.id,
-                              onClick: () =>
+                              onClick: (ev) => {
+                                const nowDone = !blk.done;
                                 setState((s) => ({
                                   ...s,
-                                  badges: s.badges + (!blk.done ? 150 : -150),
+                                  badges: Math.max(0, s.badges + (nowDone ? 150 : -150)),
                                   timeBlocks: s.timeBlocks.map((item) =>
-                                    item.id === blk.id ? { ...item, done: !item.done } : item
+                                    item.id === blk.id ? { ...item, done: nowDone } : item
                                   ),
                                   lastUpdated: Date.now()
-                                })),
+                                }));
+                                triggerPopBurst(nowDone ? '🎉' : '↩️', ev.clientX, ev.clientY);
+                                if (nowDone) notify(`Cleared "${blk.title}" (+150 Badges)!`, '🎉');
+                              },
                               className:
-                                'cursor-pointer p-3 rounded-xl border transition flex flex-col justify-between gap-1.5 ' +
+                                'tactile-btn cursor-pointer p-3 rounded-xl border flex flex-col justify-between gap-1.5 ' +
                                 (blk.done
                                   ? 'opacity-65 bg-slate-100 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
                                   : blk.type === 'commute'
@@ -1268,23 +1614,23 @@
                 )
               ),
 
-              // Right (4 cols): PIONEER PODCAST QUOTE ARCHIVE (PATCHED)
+              // Right (4 cols): PIONEER PODCAST + BUILT-IN FOCUS & POMODORO TIMER DIRECTLY UNDER IT
               e(
                 'div',
-                {
-                  className:
-                    'lg:col-span-4 rounded-2xl p-5 bg-[#fffdf5] dark:bg-[#191712] border-2 border-amber-200 dark:border-amber-500/40 shadow-xs flex flex-col justify-between gap-4'
-                },
+                { className: 'lg:col-span-4 space-y-4' },
+                // Pioneer Podcast Card
                 e(
                   'div',
-                  null,
-                  // Header Row
+                  {
+                    className:
+                      'solaris-pop-card rounded-2xl p-5 bg-[#fffdf5] dark:bg-[#191712] border-2 border-amber-200 dark:border-amber-500/40 shadow-xs flex flex-col justify-between gap-3.5'
+                  },
                   e(
                     'div',
-                    { className: 'flex items-center justify-between gap-2 mb-3' },
+                    null,
                     e(
                       'div',
-                      { className: 'flex items-center gap-2' },
+                      { className: 'flex items-center justify-between gap-2 mb-3' },
                       e(
                         'span',
                         {
@@ -1299,104 +1645,216 @@
                           e('span', { className: 'w-0.5 h-1.5 bg-amber-600 eq-bar', style: { animationDelay: '0.4s' } })
                         ),
                         'PIONEER PODCAST'
+                      ),
+                      e(
+                        'button',
+                        {
+                          onClick: (ev) => {
+                            setState((s) => ({
+                              ...s,
+                              activeQuoteIndex: (safeQuoteIdx + 1) % s.podcastQuotes.length
+                            }));
+                            triggerPopBurst('📻', ev.clientX, ev.clientY);
+                          },
+                          className: 'tactile-btn text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline'
+                        },
+                        'Next Quote ↻'
                       )
                     ),
                     e(
-                      'button',
-                      {
-                        onClick: () =>
-                          setState((s) => ({
-                            ...s,
-                            activeQuoteIndex: (safeQuoteIdx + 1) % s.podcastQuotes.length
-                          })),
-                        className: 'text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline'
-                      },
-                      'Next Quote ↻'
-                    )
-                  ),
-
-                  // Quote Content
-                  e(
-                    'blockquote',
-                    { className: 'text-sm sm:text-[15px] italic font-semibold leading-relaxed text-slate-800 dark:text-slate-100' },
-                    `“${activeQuote.quote}”`
-                  ),
-                  e(
-                    'div',
-                    { className: 'mt-3 text-xs font-bold text-sky-700 dark:text-sky-400' },
-                    `— ${activeQuote.speaker}`
-                  ),
-                  activeQuote.tag &&
-                    e(
-                      'div',
-                      { className: 'mt-0.5 text-[10px] font-mono text-slate-400' },
-                      `${activeQuote.tag} (${safeQuoteIdx + 1}/${state.podcastQuotes.length})`
-                    )
-                ),
-
-                // Quote Customization Toolbar (+ Add Quote, Edit Quote & Giver, Delete)
-                e(
-                  'div',
-                  { className: 'pt-3 border-t border-amber-200/70 dark:border-amber-500/20 flex flex-wrap items-center justify-between gap-2' },
-                  e(
-                    'button',
-                    {
-                      onClick: openAddQuote,
-                      className:
-                        'px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition'
-                    },
-                    '+ Add Quote'
-                  ),
-                  e(
-                    'div',
-                    { className: 'flex items-center gap-1.5' },
-                    e(
-                      'button',
-                      {
-                        onClick: () => openEditQuote(activeQuote),
-                        className:
-                          'px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-amber-400'
-                      },
-                      '✏️ Edit'
+                      'blockquote',
+                      { className: 'text-sm font-semibold italic leading-relaxed text-slate-800 dark:text-slate-100' },
+                      `“${activeQuote.quote}”`
                     ),
                     e(
+                      'div',
+                      { className: 'mt-2.5 text-xs font-bold text-sky-700 dark:text-sky-400' },
+                      `— ${activeQuote.speaker}`
+                    ),
+                    activeQuote.tag &&
+                      e(
+                        'div',
+                        { className: 'mt-0.5 text-[10px] font-mono text-slate-400' },
+                        `${activeQuote.tag} (${safeQuoteIdx + 1}/${state.podcastQuotes.length})`
+                      )
+                  ),
+                  e(
+                    'div',
+                    { className: 'pt-2.5 border-t border-amber-200/70 dark:border-amber-500/20 flex items-center justify-between gap-2' },
+                    e(
                       'button',
                       {
-                        onClick: () => {
-                          if (state.podcastQuotes.length <= 1) {
-                            notify('Keep at least 1 quote in Pioneer Podcast!');
-                            return;
-                          }
-                          setState((s) => ({
-                            ...s,
-                            podcastQuotes: s.podcastQuotes.filter((q) => q.id !== activeQuote.id),
-                            activeQuoteIndex: 0,
-                            lastUpdated: Date.now()
-                          }));
-                          notify('Quote deleted.');
-                        },
+                        onClick: openAddQuote,
                         className:
-                          'px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold'
+                          'tactile-btn px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
                       },
-                      '🗑️'
+                      '+ Add Quote'
+                    ),
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-1.5' },
+                      e(
+                        'button',
+                        {
+                          onClick: () => openEditQuote(activeQuote),
+                          className:
+                            'tactile-btn px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-amber-400'
+                        },
+                        '✏️ Edit'
+                      ),
+                      e(
+                        'button',
+                        {
+                          onClick: () => {
+                            if (state.podcastQuotes.length <= 1) {
+                              notify('Keep at least 1 quote in Pioneer Podcast!', '🎙️');
+                              return;
+                            }
+                            setState((s) => ({
+                              ...s,
+                              podcastQuotes: s.podcastQuotes.filter((q) => q.id !== activeQuote.id),
+                              activeQuoteIndex: 0,
+                              lastUpdated: Date.now()
+                            }));
+                            notify('Quote deleted.', '🗑️');
+                          },
+                          className:
+                            'tactile-btn px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold'
+                        },
+                        '🗑️'
+                      )
+                    )
+                  )
+                ),
+
+                // BUILT-IN FOCUS & POMODORO TIMER DIRECTLY UNDER PIONEER PODCAST
+                e(
+                  'div',
+                  {
+                    className:
+                      'solaris-pop-card rounded-2xl p-4 bg-gradient-to-br from-sky-50/90 via-white to-amber-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/20 border-2 border-sky-200/90 dark:border-sky-500/35 shadow-xs space-y-3'
+                  },
+                  e(
+                    'div',
+                    { className: 'flex items-center justify-between gap-2' },
+                    e(
+                      'div',
+                      null,
+                      e(
+                        'div',
+                        { className: 'text-[10px] font-mono font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400' },
+                        `⏱️ POMODORO & FOCUS TIMER · ${timerMode.toUpperCase()}`
+                      ),
+                      e(
+                        'div',
+                        { className: 'text-[11px] text-slate-500 dark:text-slate-400 font-semibold' },
+                        `Sessions done: ${completedSessions}`
+                      )
+                    ),
+                    // Quick 'Start for 5 min' CTA button
+                    e(
+                      'button',
+                      {
+                        onClick: (ev) => applyTimerPreset(FOCUS_PRESETS[0], true, ev),
+                        className:
+                          'tactile-btn px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] shadow-2xs shrink-0'
+                      },
+                      '⚡ Start for 5 min'
+                    )
+                  ),
+
+                  // Live Digital Countdown + Start / Pause / Reset
+                  e(
+                    'div',
+                    { className: 'flex items-center justify-between gap-2 bg-white/85 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-3.5 py-2.5' },
+                    e(
+                      'div',
+                      { className: 'font-mono text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white' },
+                      `${minsFormatted}:${secsFormatted}`
+                    ),
+                    e(
+                      'div',
+                      { className: 'flex items-center gap-1.5' },
+                      e(
+                        'button',
+                        {
+                          onClick: (ev) => {
+                            const nextRun = !timerRunning;
+                            if (nextRun && timerSeconds === 0) {
+                              setTimerSeconds(activePreset.seconds);
+                            }
+                            setTimerRunning(nextRun);
+                            triggerPopBurst(nextRun ? '▶️' : '⏸️', ev.clientX, ev.clientY);
+                          },
+                          className:
+                            'tactile-btn px-3 py-1.5 rounded-xl text-xs font-extrabold ' +
+                            (timerRunning
+                              ? 'bg-amber-500 text-slate-950'
+                              : 'bg-sky-600 hover:bg-sky-500 text-white')
+                        },
+                        timerRunning ? '⏸ Pause' : '▶ Start'
+                      ),
+                      e(
+                        'button',
+                        {
+                          onClick: (ev) => {
+                            setTimerRunning(false);
+                            setTimerSeconds(activePreset.seconds);
+                            triggerPopBurst('↺', ev.clientX, ev.clientY);
+                          },
+                          title: 'Reset timer to selected preset',
+                          className:
+                            'tactile-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200'
+                        },
+                        '↺'
+                      )
+                    )
+                  ),
+
+                  // Progress Bar
+                  e(
+                    'div',
+                    { className: 'w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden' },
+                    e('div', {
+                      className: 'h-full rounded-full bg-gradient-to-r from-sky-500 to-amber-400 transition-all duration-500',
+                      style: { width: `${timerPct}%` }
+                    })
+                  ),
+
+                  // Handy Presets Row (5m Spark, 25m Focus, 50m Deep Block, 5m Break, 15m Reset)
+                  e(
+                    'div',
+                    { className: 'flex flex-wrap gap-1.5' },
+                    FOCUS_PRESETS.map((preset) =>
+                      e(
+                        'button',
+                        {
+                          key: preset.id,
+                          onClick: (ev) => applyTimerPreset(preset, false, ev),
+                          title: `${preset.desc} (+${preset.badgeReward} Badges)`,
+                          className:
+                            'tactile-btn px-2.5 py-1 rounded-xl text-[11px] font-bold border ' +
+                            (timerPresetId === preset.id
+                              ? 'bg-sky-600 text-white border-sky-600'
+                              : 'bg-white/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-sky-400')
+                        },
+                        preset.label
+                      )
                     )
                   )
                 )
               )
             ),
 
-            // -----------------------------------------------------------------
             // ROW 3: SECOND SOLARIS PARAMETERS (LEFT) + CAMPUS COMMAND DECK (RIGHT)
-            // -----------------------------------------------------------------
             e(
               'div',
               { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
-              // Left (7 cols): SECOND SOLARIS PARAMETERS / STUDENT GROWTH & RANK STATUS (RESTORED)
               e(
                 'div',
                 {
                   className:
-                    'lg:col-span-7 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs'
+                    'solaris-pop-card lg:col-span-7 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs'
                 },
                 e(
                   'div',
@@ -1420,14 +1878,13 @@
                     {
                       onClick: () => setTargetsModalOpen(true),
                       className:
-                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition'
+                        'tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200'
                     },
                     e('span', null, '🎛️'),
                     e('span', null, 'Edit Targets')
                   )
                 ),
 
-                // Single-Column Parameter Rows
                 e(
                   'div',
                   { className: 'space-y-2.5' },
@@ -1441,14 +1898,12 @@
                         className:
                           'flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800'
                       },
-                      // Icon + Label
                       e(
                         'div',
                         { className: 'flex items-center gap-2 w-28 sm:w-32 shrink-0' },
                         e('span', { className: 'text-base' }, param.icon),
                         e('span', { className: 'text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100' }, param.label)
                       ),
-                      // Horizontal Progress Bar
                       e(
                         'div',
                         { className: 'flex-1 h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden' },
@@ -1457,7 +1912,6 @@
                           style: { width: `${pct}%` }
                         })
                       ),
-                      // Numeric Ratio + Rank Letter Badge + Quick +5 Increment
                       e(
                         'div',
                         { className: 'flex items-center gap-2 shrink-0' },
@@ -1477,17 +1931,19 @@
                         e(
                           'button',
                           {
-                            onClick: () =>
+                            onClick: (ev) => {
                               setState((s) => ({
                                 ...s,
                                 parameters: s.parameters.map((p) =>
                                   p.id === param.id ? { ...p, current: p.current + 5 } : p
                                 ),
                                 lastUpdated: Date.now()
-                              })),
+                              }));
+                              triggerPopBurst(param.icon, ev.clientX, ev.clientY);
+                            },
                             title: `Boost ${param.label} +5`,
                             className:
-                              'w-6 h-6 rounded-md bg-slate-200/80 dark:bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-xs font-bold transition'
+                              'tactile-btn w-6 h-6 rounded-md bg-slate-200/80 dark:bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-xs font-bold'
                           },
                           '+'
                         )
@@ -1497,12 +1953,11 @@
                 )
               ),
 
-              // Right (5 cols): CAMPUS COMMAND DECK / QUICK ACCESS & ACTIONS
               e(
                 'div',
                 {
                   className:
-                    'lg:col-span-5 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-4'
+                    'solaris-pop-card lg:col-span-5 rounded-2xl p-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-4'
                 },
                 e(
                   'div',
@@ -1517,17 +1972,15 @@
                     { className: 'text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mb-4' },
                     'Quick Access & Actions'
                   ),
-                  // 2x2 Action Tiles Grid matching screenshot
                   e(
                     'div',
                     { className: 'grid grid-cols-2 gap-3' },
-                    // Tile 1: Student Profile
                     e(
                       'button',
                       {
                         onClick: () => setProfileModalOpen(true),
                         className:
-                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                          'tactile-btn text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800'
                       },
                       e(
                         'div',
@@ -1539,13 +1992,12 @@
                       e('div', { className: 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5' }, `${state.profile.name} • ${state.profile.major}`)
                     ),
 
-                    // Tile 2: School Store
                     e(
                       'button',
                       {
                         onClick: () => setStoreModalOpen(true),
                         className:
-                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-amber-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                          'tactile-btn text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-amber-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800'
                       },
                       e(
                         'div',
@@ -1557,13 +2009,12 @@
                       e('div', { className: 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5' }, `${state.badges.toLocaleString()} Badges Ready`)
                     ),
 
-                    // Tile 3: 5-Ring Binder
                     e(
                       'button',
                       {
-                        onClick: () => setActiveTab('binder'),
+                        onClick: (ev) => switchTab('binder', ev),
                         className:
-                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-orange-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                          'tactile-btn text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-orange-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800'
                       },
                       e(
                         'div',
@@ -1575,13 +2026,12 @@
                       e('div', { className: 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5' }, 'Weekly & Weekend Sheet')
                     ),
 
-                    // Tile 4: Academy Journal
                     e(
                       'button',
                       {
-                        onClick: () => setActiveTab('journal'),
+                        onClick: (ev) => switchTab('journal', ev),
                         className:
-                          'text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition'
+                          'tactile-btn text-left p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800'
                       },
                       e(
                         'div',
@@ -1595,16 +2045,15 @@
                   )
                 ),
 
-                // 5-Minute Ignition Quick Launch Strip
                 e(
                   'button',
                   {
-                    onClick: () => launchIgnitionTimer('5-Minute Ignition Focus'),
+                    onClick: (ev) => applyTimerPreset(FOCUS_PRESETS[0], true, ev),
                     className:
-                      'w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-500 hover:to-cyan-400 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-2 transition'
+                      'tactile-btn w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-500 hover:to-cyan-400 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-2'
                   },
                   e('span', null, '⚡'),
-                  e('span', null, 'Launch 5-Minute Ignition Focus Timer')
+                  e('span', null, 'Start 5-Minute Spark Focus Now')
                 )
               )
             )
@@ -1620,14 +2069,13 @@
           );
           return e(
             'div',
-            { className: 'max-w-4xl mx-auto' },
+            { key: 'binder-' + animTick, className: 'max-w-4xl mx-auto solaris-pop-card' },
             e(
               'div',
               {
                 className:
                   'relative rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-8 pl-11 sm:pl-14'
               },
-              // 5 Binder Rings
               e(
                 'div',
                 { className: 'absolute left-3.5 sm:left-5 top-8 bottom-8 flex flex-col justify-between pointer-events-none' },
@@ -1655,9 +2103,12 @@
                       'button',
                       {
                         key: sh,
-                        onClick: () => setBinderSheetFilter(sh),
+                        onClick: (ev) => {
+                          setBinderSheetFilter(sh);
+                          triggerPopBurst('📓', ev.clientX, ev.clientY);
+                        },
                         className:
-                          'px-3 py-1.5 rounded-xl text-xs font-bold transition ' +
+                          'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold ' +
                           (binderSheetFilter === sh
                             ? 'bg-sky-600 text-white'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300')
@@ -1667,7 +2118,6 @@
                   )
                 )
               ),
-              // Add Item Row
               e(
                 'div',
                 { className: 'flex flex-col sm:flex-row gap-2 mb-5' },
@@ -1716,9 +2166,9 @@
                         lastUpdated: Date.now()
                       }));
                       setNewBinderTitle('');
-                      notify('Pinned entry to 5-Ring Binder!');
+                      notify('Pinned entry to 5-Ring Binder!', '📌');
                     },
-                    className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                    className: 'tactile-btn px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
                   },
                   '+ Add Sheet Entry'
                 )
@@ -1732,7 +2182,7 @@
                     {
                       key: it.id,
                       className:
-                        'flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60'
+                        'solaris-pop-card flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60'
                     },
                     e(
                       'div',
@@ -1740,12 +2190,15 @@
                       e('input', {
                         type: 'checkbox',
                         checked: it.done,
-                        onChange: () =>
+                        onChange: (ev) => {
+                          const nextDone = !it.done;
                           setState((s) => ({
                             ...s,
-                            binderItems: s.binderItems.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)),
+                            binderItems: s.binderItems.map((x) => (x.id === it.id ? { ...x, done: nextDone } : x)),
                             lastUpdated: Date.now()
-                          })),
+                          }));
+                          triggerPopBurst(nextDone ? '✓' : '↩️', ev.clientX, ev.clientY);
+                        },
                         className: 'w-4 h-4 accent-sky-600'
                       }),
                       e('span', { className: 'px-2 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-[11px] font-bold' }, it.day),
@@ -1761,7 +2214,7 @@
                             binderItems: s.binderItems.filter((x) => x.id !== it.id),
                             lastUpdated: Date.now()
                           })),
-                        className: 'text-xs text-rose-500 font-bold px-2'
+                        className: 'tactile-btn text-xs text-rose-500 font-bold px-2'
                       },
                       '✕'
                     )
@@ -1773,205 +2226,379 @@
         };
 
         // =====================================================================
-        // TIME CALENDAR TAB (HOURLY TIME-BLOCKER + COMMUTE MISSIONS)
+        // TIME CALENDAR TAB (TIME-BLOCKER + RESTORED GOOGLE CALENDAR EMBED)
         // =====================================================================
         const renderCalendarTab = () => {
           const dayBlocks = state.timeBlocks.filter((b) => b.day === state.selectedDay);
+          const gcalSrc = buildGoogleCalendarEmbedSrc(state.googleCalendar);
+
           return e(
             'div',
-            { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
-            // Left: Block & Commute Builder
+            { key: 'cal-' + animTick, className: 'space-y-6 solaris-pop-card' },
             e(
               'div',
-              {
-                className:
-                  'lg:col-span-4 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3'
-              },
-              e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, `🗓️ Add Block (${state.selectedDay})`),
+              { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+              // Left: Block Builder
               e(
                 'div',
-                { className: 'flex flex-wrap gap-1' },
-                DAYS_ORDER.map((d) =>
-                  e(
-                    'button',
-                    {
-                      key: d,
-                      onClick: () => setState((s) => ({ ...s, selectedDay: d })),
-                      className:
-                        'px-2.5 py-1 rounded-lg text-xs font-bold ' +
-                        (state.selectedDay === d ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800')
-                    },
-                    d
-                  )
-                )
-              ),
-              e('input', {
-                type: 'text',
-                placeholder: 'Block title (e.g., COMMUTE FOCUS)',
-                value: newBlockTitle,
-                onChange: (ev) => setNewBlockTitle(ev.target.value),
-                className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
-              }),
-              e('input', {
-                type: 'text',
-                placeholder: 'Commute Mission / Notes...',
-                value: newBlockSub,
-                onChange: (ev) => setNewBlockSub(ev.target.value),
-                className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs'
-              }),
-              e(
-                'div',
-                { className: 'grid grid-cols-2 gap-2' },
-                e('input', {
-                  type: 'time',
-                  value: newBlockStart,
-                  onChange: (ev) => setNewBlockStart(ev.target.value),
-                  className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
-                }),
-                e('input', {
-                  type: 'time',
-                  value: newBlockEnd,
-                  onChange: (ev) => setNewBlockEnd(ev.target.value),
-                  className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
-                })
-              ),
-              e(
-                'select',
                 {
-                  value: newBlockType,
-                  onChange: (ev) => setNewBlockType(ev.target.value),
-                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
+                  className:
+                    'lg:col-span-4 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3'
                 },
-                e('option', { value: 'study' }, '📘 Lecture / Deep Study'),
-                e('option', { value: 'commute' }, '🚆 Commute Focus Mission'),
-                e('option', { value: 'routine' }, '⚡ Routine / Physique'),
-                e('option', { value: 'review' }, '✍️ Evening Review')
-              ),
-              e(
-                'button',
-                {
-                  onClick: () => {
-                    if (!newBlockTitle.trim()) return;
-                    setState((s) => ({
-                      ...s,
-                      timeBlocks: [
-                        ...s.timeBlocks,
-                        {
-                          id: 'tb-' + Date.now(),
-                          day: s.selectedDay,
-                          start: newBlockStart,
-                          end: newBlockEnd,
-                          title: newBlockTitle.trim().toUpperCase(),
-                          subtitle: newBlockSub.trim(),
-                          type: newBlockType,
-                          done: false
-                        }
-                      ],
-                      lastUpdated: Date.now()
-                    }));
-                    setNewBlockTitle('');
-                    setNewBlockSub('');
-                    notify(`Added time block to ${state.selectedDay}!`);
-                  },
-                  className: 'w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs'
-                },
-                '+ Add Time Block'
-              )
-            ),
-
-            // Right: Day Agenda List with 5-Min Ignition Launcher
-            e(
-              'div',
-              {
-                className:
-                  'lg:col-span-8 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3'
-              },
-              e(
-                'div',
-                { className: 'flex items-center justify-between' },
-                e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, `${DAY_FULL_MAP[state.selectedDay]} Time-Blocked Schedule`),
-                e('span', { className: 'text-xs font-mono text-slate-500' }, `${dayBlocks.length} Block(s)`)
-              ),
-              dayBlocks.map((blk) =>
+                e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, `🗓️ Add Block (${state.selectedDay})`),
                 e(
                   'div',
+                  { className: 'flex flex-wrap gap-1' },
+                  DAYS_ORDER.map((d) =>
+                    e(
+                      'button',
+                      {
+                        key: d,
+                        onClick: () => setState((s) => ({ ...s, selectedDay: d })),
+                        className:
+                          'tactile-btn px-2.5 py-1 rounded-lg text-xs font-bold ' +
+                          (state.selectedDay === d ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800')
+                      },
+                      d
+                    )
+                  )
+                ),
+                e('input', {
+                  type: 'text',
+                  placeholder: 'Block title (e.g., COMMUTE FOCUS)',
+                  value: newBlockTitle,
+                  onChange: (ev) => setNewBlockTitle(ev.target.value),
+                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+                }),
+                e('input', {
+                  type: 'text',
+                  placeholder: 'Commute Mission / Notes...',
+                  value: newBlockSub,
+                  onChange: (ev) => setNewBlockSub(ev.target.value),
+                  className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs'
+                }),
+                e(
+                  'div',
+                  { className: 'grid grid-cols-2 gap-2' },
+                  e('input', {
+                    type: 'time',
+                    value: newBlockStart,
+                    onChange: (ev) => setNewBlockStart(ev.target.value),
+                    className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
+                  }),
+                  e('input', {
+                    type: 'time',
+                    value: newBlockEnd,
+                    onChange: (ev) => setNewBlockEnd(ev.target.value),
+                    className: 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
+                  })
+                ),
+                e(
+                  'select',
                   {
-                    key: blk.id,
-                    className:
-                      'p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ' +
-                      (blk.type === 'commute'
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-700/50'
-                        : 'bg-sky-50/70 dark:bg-sky-950/20 border-sky-200 dark:border-sky-700/50')
+                    value: newBlockType,
+                    onChange: (ev) => setNewBlockType(ev.target.value),
+                    className: 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
                   },
+                  e('option', { value: 'study' }, '📘 Lecture / Deep Study'),
+                  e('option', { value: 'commute' }, '🚆 Commute Focus Mission'),
+                  e('option', { value: 'routine' }, '⚡ Routine / Physique'),
+                  e('option', { value: 'review' }, '✍️ Evening Review')
+                ),
+                e(
+                  'button',
+                  {
+                    onClick: () => {
+                      if (!newBlockTitle.trim()) return;
+                      setState((s) => ({
+                        ...s,
+                        timeBlocks: [
+                          ...s.timeBlocks,
+                          {
+                            id: 'tb-' + Date.now(),
+                            day: s.selectedDay,
+                            start: newBlockStart,
+                            end: newBlockEnd,
+                            title: newBlockTitle.trim().toUpperCase(),
+                            subtitle: newBlockSub.trim(),
+                            type: newBlockType,
+                            done: false
+                          }
+                        ],
+                        lastUpdated: Date.now()
+                      }));
+                      setNewBlockTitle('');
+                      setNewBlockSub('');
+                      notify(`Added time block to ${state.selectedDay}!`, '🗓️');
+                    },
+                    className: 'tactile-btn w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs'
+                  },
+                  '+ Add Time Block'
+                )
+              ),
+
+              // Right: Day Agenda List
+              e(
+                'div',
+                {
+                  className:
+                    'lg:col-span-8 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3'
+                },
+                e(
+                  'div',
+                  { className: 'flex items-center justify-between' },
+                  e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, `${DAY_FULL_MAP[state.selectedDay]} Time-Blocked Schedule`),
+                  e('span', { className: 'text-xs font-mono text-slate-500' }, `${dayBlocks.length} Block(s)`)
+                ),
+                dayBlocks.map((blk) =>
                   e(
                     'div',
-                    { className: 'space-y-0.5' },
+                    {
+                      key: blk.id,
+                      className:
+                        'solaris-pop-card p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ' +
+                        (blk.type === 'commute'
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-700/50'
+                          : 'bg-sky-50/70 dark:bg-sky-950/20 border-sky-200 dark:border-sky-700/50')
+                    },
+                    e(
+                      'div',
+                      { className: 'space-y-0.5' },
+                      e(
+                        'div',
+                        { className: 'flex items-center gap-2' },
+                        e('span', { className: 'font-mono text-xs font-extrabold text-sky-700 dark:text-sky-300' }, `${blk.start} – ${blk.end}`),
+                        e('span', { className: 'font-extrabold text-sm ' + (blk.done ? 'line-through opacity-50' : '') }, blk.title)
+                      ),
+                      blk.subtitle && e('p', { className: 'text-xs text-slate-600 dark:text-slate-300' }, blk.subtitle)
+                    ),
                     e(
                       'div',
                       { className: 'flex items-center gap-2' },
-                      e('span', { className: 'font-mono text-xs font-extrabold text-sky-700 dark:text-sky-300' }, `${blk.start} – ${blk.end}`),
-                      e('span', { className: 'font-extrabold text-sm ' + (blk.done ? 'line-through opacity-50' : '') }, blk.title)
-                    ),
-                    blk.subtitle && e('p', { className: 'text-xs text-slate-600 dark:text-slate-300' }, blk.subtitle)
-                  ),
-                  e(
-                    'div',
-                    { className: 'flex items-center gap-2' },
-                    e(
-                      'button',
-                      {
-                        onClick: () => launchIgnitionTimer(blk.title),
-                        className: 'px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
-                      },
-                      '⚡ 5m Ignite'
-                    ),
-                    e(
-                      'button',
-                      {
-                        onClick: () =>
-                          setState((s) => ({
-                            ...s,
-                            badges: s.badges + (!blk.done ? 150 : -150),
-                            timeBlocks: s.timeBlocks.map((x) => (x.id === blk.id ? { ...x, done: !x.done } : x)),
-                            lastUpdated: Date.now()
-                          })),
-                        className:
-                          'px-3 py-1.5 rounded-xl text-xs font-bold ' +
-                          (blk.done ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700')
-                      },
-                      blk.done ? '✓ Cleared' : 'Mark Done'
-                    ),
-                    e(
-                      'button',
-                      {
-                        onClick: () =>
-                          setState((s) => ({
-                            ...s,
-                            timeBlocks: s.timeBlocks.filter((x) => x.id !== blk.id),
-                            lastUpdated: Date.now()
-                          })),
-                        className: 'text-rose-500 font-bold text-xs px-1.5'
-                      },
-                      '✕'
+                      e(
+                        'button',
+                        {
+                          onClick: (ev) => {
+                            applyTimerPreset(FOCUS_PRESETS[0], true, ev);
+                            switchTab('hub', ev);
+                          },
+                          className: 'tactile-btn px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                        },
+                        '⚡ 5m Ignite'
+                      ),
+                      e(
+                        'button',
+                        {
+                          onClick: (ev) => {
+                            const nextDone = !blk.done;
+                            setState((s) => ({
+                              ...s,
+                              badges: Math.max(0, s.badges + (nextDone ? 150 : -150)),
+                              timeBlocks: s.timeBlocks.map((x) => (x.id === blk.id ? { ...x, done: nextDone } : x)),
+                              lastUpdated: Date.now()
+                            }));
+                            triggerPopBurst(nextDone ? '✓' : '↩️', ev.clientX, ev.clientY);
+                          },
+                          className:
+                            'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold ' +
+                            (blk.done ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700')
+                        },
+                        blk.done ? '✓ Cleared' : 'Mark Done'
+                      ),
+                      e(
+                        'button',
+                        {
+                          onClick: () =>
+                            setState((s) => ({
+                              ...s,
+                              timeBlocks: s.timeBlocks.filter((x) => x.id !== blk.id),
+                              lastUpdated: Date.now()
+                            })),
+                          className: 'tactile-btn text-rose-500 font-bold text-xs px-1.5'
+                        },
+                        '✕'
+                      )
                     )
                   )
                 )
               )
+            ),
+
+            // RESTORED GOOGLE CALENDAR EMBED SECTION
+            e(
+              'div',
+              {
+                className:
+                  'solaris-pop-card rounded-2xl p-5 bg-white dark:bg-slate-900 border-2 border-sky-200/90 dark:border-sky-500/35 shadow-xs space-y-4'
+              },
+              e(
+                'div',
+                { className: 'flex flex-wrap items-center justify-between gap-3' },
+                e(
+                  'div',
+                  null,
+                  e(
+                    'div',
+                    { className: 'text-[10px] font-mono font-extrabold uppercase tracking-widest text-sky-600 dark:text-sky-400' },
+                    'LIVE CALENDAR OVERLAY'
+                  ),
+                  e('h3', { className: 'text-base sm:text-lg font-extrabold text-slate-900 dark:text-white' }, '📅 Google Calendar Integration')
+                ),
+                e(
+                  'div',
+                  { className: 'flex flex-wrap items-center gap-2' },
+                  e(
+                    'button',
+                    {
+                      onClick: () => setGcalConfigOpen((o) => !o),
+                      className:
+                        'tactile-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold'
+                    },
+                    '⚙️ Configure Calendar'
+                  ),
+                  e(
+                    'button',
+                    {
+                      onClick: () =>
+                        setState((s) => ({
+                          ...s,
+                          googleCalendar: { ...s.googleCalendar, showEmbed: !s.googleCalendar.showEmbed }
+                        })),
+                      className:
+                        'tactile-btn px-3 py-1.5 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 text-xs font-bold'
+                    },
+                    state.googleCalendar.showEmbed ? 'Hide Frame' : 'Show Frame'
+                  ),
+                  e(
+                    'a',
+                    {
+                      href: 'https://calendar.google.com',
+                      target: '_blank',
+                      rel: 'noopener noreferrer',
+                      className:
+                        'tactile-btn px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                    },
+                    'Open Google Calendar ↗'
+                  )
+                )
+              ),
+
+              gcalConfigOpen &&
+                e(
+                  'div',
+                  { className: 'p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5' },
+                  e(
+                    'p',
+                    { className: 'text-xs text-slate-600 dark:text-slate-300' },
+                    'Paste your Google Calendar ID (e.g. your Gmail address or calendar ID) or your Google Calendar Embed URL/iframe code:'
+                  ),
+                  e('input', {
+                    type: 'text',
+                    placeholder: 'Calendar ID (e.g. yourname@gmail.com)',
+                    value: state.googleCalendar.calendarId || '',
+                    onChange: (ev) =>
+                      setState((s) => ({
+                        ...s,
+                        googleCalendar: { ...s.googleCalendar, calendarId: ev.target.value },
+                        lastUpdated: Date.now()
+                      })),
+                    className: 'w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono'
+                  }),
+                  e('input', {
+                    type: 'text',
+                    placeholder: 'Or full Google Calendar Embed URL / <iframe> snippet...',
+                    value: state.googleCalendar.embedUrl || '',
+                    onChange: (ev) =>
+                      setState((s) => ({
+                        ...s,
+                        googleCalendar: { ...s.googleCalendar, embedUrl: ev.target.value },
+                        lastUpdated: Date.now()
+                      })),
+                    className: 'w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono'
+                  })
+                ),
+
+              state.googleCalendar.showEmbed &&
+                e(
+                  'div',
+                  { className: 'rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950' },
+                  e('iframe', {
+                    src: gcalSrc,
+                    title: 'Second Solaris Google Calendar',
+                    className: 'w-full h-[460px] sm:h-[540px] border-0',
+                    loading: 'lazy'
+                  })
+                )
             )
           );
         };
 
         // =====================================================================
-        // ASSIGNMENTS TAB
+        // ASSIGNMENTS TAB (WITH GOOGLE CALENDAR TASK SYNC)
         // =====================================================================
-        const renderAssignmentsTab = () =>
-          e(
+        const syncAssignmentToGCal = (assignment, ev) => {
+          const url = createGoogleCalendarTaskUrl(assignment);
+          setState((s) => ({
+            ...s,
+            assignments: s.assignments.map((item) =>
+              item.id === assignment.id ? { ...item, syncedToGCal: true } : item
+            ),
+            lastUpdated: Date.now()
+          }));
+          if (ev && ev.clientX) triggerPopBurst('📅', ev.clientX, ev.clientY);
+          notify(`Synced "${assignment.title}" to Google Calendar!`, '📅');
+          window.open(url, '_blank', 'noopener,noreferrer');
+        };
+
+        const syncAllAssignmentsToGCal = (ev) => {
+          const pending = state.assignments.filter((a) => !a.done);
+          if (pending.length === 0) {
+            notify('No pending assignments to sync!', '✨');
+            return;
+          }
+          setState((s) => ({
+            ...s,
+            assignments: s.assignments.map((item) => (!item.done ? { ...item, syncedToGCal: true } : item)),
+            lastUpdated: Date.now()
+          }));
+          if (ev && ev.clientX) triggerPopBurst('🚀', ev.clientX, ev.clientY);
+          const firstUrl = createGoogleCalendarTaskUrl(pending[0]);
+          notify(`Marked ${pending.length} assignment(s) synced & opened Google Calendar!`, '📅');
+          window.open(firstUrl, '_blank', 'noopener,noreferrer');
+        };
+
+        const renderAssignmentsTab = () => {
+          const syncedCount = state.assignments.filter((a) => a.syncedToGCal).length;
+
+          return e(
             'div',
-            { className: 'max-w-4xl mx-auto space-y-5' },
+            { key: 'assign-' + animTick, className: 'max-w-4xl mx-auto space-y-5 solaris-pop-card' },
             e(
               'div',
               { className: 'rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3' },
-              e('h2', { className: 'text-lg font-extrabold text-slate-900 dark:text-white' }, '📝 Academy Assignments & Quests'),
+              e(
+                'div',
+                { className: 'flex flex-wrap items-center justify-between gap-2' },
+                e(
+                  'div',
+                  null,
+                  e('h2', { className: 'text-lg font-extrabold text-slate-900 dark:text-white' }, '📝 Academy Assignments & Google Calendar Sync'),
+                  e(
+                    'p',
+                    { className: 'text-xs text-slate-500 dark:text-slate-400' },
+                    `Tasks sync like Google Tasks → Google Calendar (${syncedCount}/${state.assignments.length} synced)`
+                  )
+                ),
+                e(
+                  'button',
+                  {
+                    onClick: syncAllPendingToGCalWrapper,
+                    className:
+                      'tactile-btn px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow-2xs'
+                  },
+                  '📅 Sync All Pending to GCal'
+                )
+              ),
               e(
                 'div',
                 { className: 'grid grid-cols-1 sm:grid-cols-12 gap-2' },
@@ -1980,61 +2607,87 @@
                   placeholder: 'Assignment or deliverable title...',
                   value: newAssignTitle,
                   onChange: (ev) => setNewAssignTitle(ev.target.value),
-                  className: 'sm:col-span-5 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+                  className: 'sm:col-span-4 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
                 }),
                 e('input', {
                   type: 'text',
-                  placeholder: 'Course (e.g. CE-302)',
+                  placeholder: 'Course (CE-302)',
                   value: newAssignCourse,
                   onChange: (ev) => setNewAssignCourse(ev.target.value),
                   className: 'sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
                 }),
                 e('input', {
                   type: 'text',
-                  placeholder: 'Due (e.g. Fri)',
+                  placeholder: 'Due (Today/Fri)',
                   value: newAssignDue,
                   onChange: (ev) => setNewAssignDue(ev.target.value),
                   className: 'sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs'
+                }),
+                e('input', {
+                  type: 'date',
+                  value: newAssignDueDate,
+                  onChange: (ev) => setNewAssignDueDate(ev.target.value),
+                  title: 'Optional exact calendar date',
+                  className: 'sm:col-span-2 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono'
                 }),
                 e(
                   'select',
                   {
                     value: newAssignStat,
                     onChange: (ev) => setNewAssignStat(ev.target.value),
-                    className: 'sm:col-span-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
+                    className: 'sm:col-span-2 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold'
                   },
                   ['Knowledge', 'Thinking', 'Popularity', 'Aesthetics', 'Physique'].map((st) =>
-                    e('option', { key: st, value: st }, `Boost: ${st}`)
+                    e('option', { key: st, value: st }, `+${st}`)
                   )
                 )
               ),
               e(
-                'button',
-                {
-                  onClick: () => {
-                    if (!newAssignTitle.trim()) return;
-                    setState((s) => ({
-                      ...s,
-                      assignments: [
-                        ...s.assignments,
-                        {
-                          id: 'as-' + Date.now(),
-                          title: newAssignTitle.trim(),
-                          course: newAssignCourse.trim() || 'Academy',
-                          due: newAssignDue.trim() || 'Soon',
-                          rewardBadges: 350,
-                          statBoost: newAssignStat,
-                          done: false
-                        }
-                      ],
-                      lastUpdated: Date.now()
-                    }));
-                    setNewAssignTitle('');
-                    notify('Assignment added!');
+                'div',
+                { className: 'flex flex-wrap items-center justify-between gap-3 pt-1' },
+                e(
+                  'label',
+                  { className: 'inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer' },
+                  e('input', {
+                    type: 'checkbox',
+                    checked: autoOpenGcalOnAdd,
+                    onChange: (ev) => setAutoOpenGcalOnAdd(ev.target.checked),
+                    className: 'w-4 h-4 accent-sky-600'
+                  }),
+                  e('span', null, 'Auto-open Google Calendar event when added')
+                ),
+                e(
+                  'button',
+                  {
+                    onClick: (ev) => {
+                      if (!newAssignTitle.trim()) return;
+                      const created = {
+                        id: 'as-' + Date.now(),
+                        title: newAssignTitle.trim(),
+                        course: newAssignCourse.trim() || 'Academy',
+                        due: newAssignDue.trim() || 'Soon',
+                        dueDate: newAssignDueDate || '',
+                        rewardBadges: 350,
+                        statBoost: newAssignStat,
+                        done: false,
+                        syncedToGCal: autoOpenGcalOnAdd
+                      };
+                      setState((s) => ({
+                        ...s,
+                        assignments: [...s.assignments, created],
+                        lastUpdated: Date.now()
+                      }));
+                      setNewAssignTitle('');
+                      setNewAssignDueDate('');
+                      notify('Assignment added!', '📝');
+                      if (autoOpenGcalOnAdd) {
+                        window.open(createGoogleCalendarTaskUrl(created), '_blank', 'noopener,noreferrer');
+                      }
+                    },
+                    className: 'tactile-btn px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
                   },
-                  className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
-                },
-                '+ Add Assignment'
+                  '+ Add Assignment'
+                )
               )
             ),
 
@@ -2047,7 +2700,7 @@
                   {
                     key: a.id,
                     className:
-                      'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3'
+                      'solaris-pop-card p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3'
                   },
                   e(
                     'div',
@@ -2055,7 +2708,7 @@
                     e('input', {
                       type: 'checkbox',
                       checked: a.done,
-                      onChange: () => {
+                      onChange: (ev) => {
                         const completing = !a.done;
                         setState((s) => ({
                           ...s,
@@ -2067,18 +2720,29 @@
                           assignments: s.assignments.map((item) => (item.id === a.id ? { ...item, done: completing } : item)),
                           lastUpdated: Date.now()
                         }));
-                        if (completing) notify(`Completed! +${a.rewardBadges} Badges & +8 ${a.statBoost}!`);
+                        triggerPopBurst(completing ? '🏆' : '↩️', ev.clientX, ev.clientY);
+                        if (completing) notify(`Completed! +${a.rewardBadges} Badges & +8 ${a.statBoost}!`, '🏆');
                       },
                       className: 'w-5 h-5 accent-sky-600'
                     }),
                     e(
                       'div',
                       null,
-                      e('div', { className: 'text-sm font-extrabold ' + (a.done ? 'line-through opacity-50' : '') }, a.title),
+                      e(
+                        'div',
+                        { className: 'flex flex-wrap items-center gap-2' },
+                        e('span', { className: 'text-sm font-extrabold ' + (a.done ? 'line-through opacity-50' : '') }, a.title),
+                        a.syncedToGCal &&
+                          e(
+                            'span',
+                            { className: 'px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold' },
+                            '✓ GCal Synced'
+                          )
+                      ),
                       e(
                         'div',
                         { className: 'text-xs font-mono text-slate-500' },
-                        `${a.course} • Due ${a.due} • +8 ${a.statBoost} • +${a.rewardBadges} Badges`
+                        `${a.course} • Due ${a.due}${a.dueDate ? ' (' + a.dueDate + ')' : ''} • +8 ${a.statBoost} • +${a.rewardBadges} Badges`
                       )
                     )
                   ),
@@ -2088,8 +2752,23 @@
                     e(
                       'button',
                       {
-                        onClick: () => launchIgnitionTimer(a.title),
-                        className: 'px-3 py-1 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold text-xs'
+                        onClick: (ev) => syncAssignmentToGCal(a, ev),
+                        className:
+                          'tactile-btn px-3 py-1 rounded-xl font-bold text-xs ' +
+                          (a.syncedToGCal
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+                            : 'bg-sky-500/15 text-sky-700 dark:text-sky-300 hover:bg-sky-500/25')
+                      },
+                      a.syncedToGCal ? '📅 Re-Sync GCal' : '📅 Sync GCal'
+                    ),
+                    e(
+                      'button',
+                      {
+                        onClick: (ev) => {
+                          applyTimerPreset(FOCUS_PRESETS[0], true, ev);
+                          switchTab('hub', ev);
+                        },
+                        className: 'tactile-btn px-3 py-1 rounded-xl bg-amber-400/25 text-amber-800 dark:text-amber-300 font-bold text-xs'
                       },
                       '5m ▶'
                     ),
@@ -2102,7 +2781,7 @@
                             assignments: s.assignments.filter((item) => item.id !== a.id),
                             lastUpdated: Date.now()
                           })),
-                        className: 'text-rose-500 text-xs font-bold px-2'
+                        className: 'tactile-btn text-rose-500 text-xs font-bold px-2'
                       },
                       '✕'
                     )
@@ -2111,9 +2790,14 @@
               )
             )
           );
+        };
+
+        function syncAllPendingToGCalWrapper(ev) {
+          syncAllAssignmentsToGCal(ev);
+        }
 
         // =====================================================================
-        // ACADEMY JOURNAL TAB (4 CATEGORIES)
+        // ACADEMY JOURNAL TAB (RICH FORMATTING TOOLBAR: H1/H2/H3, LISTS, B/I/U/MARK)
         // =====================================================================
         const renderJournalTab = () => {
           const cats = ['All', 'Lecture Notes', 'Daily Log', 'Resonance Thoughts', 'Creative/Manga'];
@@ -2122,16 +2806,91 @@
               ? state.journalEntries
               : state.journalEntries.filter((j) => j.category === journalFilter);
 
+          const saveJournalEntry = () => {
+            const htmlVal = journalEditorRef.current ? journalEditorRef.current.innerHTML.trim() : '';
+            const plainVal = stripHtmlToText(htmlVal);
+            if (!journalTitle.trim() || !plainVal) {
+              notify('Add a journal title and note content first.', '✍️');
+              return;
+            }
+            if (editingJournalId) {
+              setState((s) => ({
+                ...s,
+                journalEntries: s.journalEntries.map((j) =>
+                  j.id === editingJournalId
+                    ? { ...j, category: journalCat, title: journalTitle.trim(), content: htmlVal }
+                    : j
+                ),
+                lastUpdated: Date.now()
+              }));
+              setEditingJournalId(null);
+              setJournalTitle('');
+              if (journalEditorRef.current) journalEditorRef.current.innerHTML = '';
+              notify('Journal entry updated!', '✨');
+            } else {
+              setState((s) => ({
+                ...s,
+                badges: s.badges + 150,
+                journalEntries: [
+                  {
+                    id: 'jn-' + Date.now(),
+                    category: journalCat,
+                    title: journalTitle.trim(),
+                    content: htmlVal,
+                    date: new Date().toLocaleDateString()
+                  },
+                  ...s.journalEntries
+                ],
+                lastUpdated: Date.now()
+              }));
+              setJournalTitle('');
+              if (journalEditorRef.current) journalEditorRef.current.innerHTML = '';
+              notify('Journal entry saved (+150 Badges)!', '📖');
+            }
+          };
+
+          const startEditingEntry = (entry) => {
+            setEditingJournalId(entry.id);
+            setJournalCat(entry.category);
+            setJournalTitle(entry.title);
+            setTimeout(() => {
+              if (journalEditorRef.current) {
+                journalEditorRef.current.innerHTML = normalizeJournalHtml(entry.content);
+                journalEditorRef.current.focus();
+              }
+            }, 30);
+          };
+
+          const toolBtnCls =
+            'tactile-btn px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-sky-400 text-xs font-bold text-slate-700 dark:text-slate-200';
+
           return e(
             'div',
-            { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+            { key: 'journal-' + animTick, className: 'grid grid-cols-1 lg:grid-cols-12 gap-5 solaris-pop-card' },
             e(
               'div',
               {
                 className:
-                  'lg:col-span-5 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3'
+                  'lg:col-span-6 rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3'
               },
-              e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, '✍️ New Academy Journal Log'),
+              e(
+                'div',
+                { className: 'flex items-center justify-between' },
+                e('h3', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, editingJournalId ? '✏️ Edit Academy Journal Log' : '✍️ New Academy Journal Log'),
+                editingJournalId &&
+                  e(
+                    'button',
+                    {
+                      onClick: () => {
+                        setEditingJournalId(null);
+                        setJournalTitle('');
+                        if (journalEditorRef.current) journalEditorRef.current.innerHTML = '';
+                      },
+                      className: 'text-xs font-bold text-slate-500 hover:underline'
+                    },
+                    'Cancel Edit'
+                  )
+              ),
               e(
                 'select',
                 {
@@ -2150,45 +2909,66 @@
                 onChange: (ev) => setJournalTitle(ev.target.value),
                 className: 'w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-semibold'
               }),
-              e('textarea', {
-                rows: 5,
-                placeholder: 'Write notes, lecture formulas, or reflections...',
-                value: journalBody,
-                onChange: (ev) => setJournalBody(ev.target.value),
-                className: 'w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
+
+              // Rich Note-Taking Formatting Toolbar
+              e(
+                'div',
+                { className: 'flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-slate-100/90 dark:bg-slate-950 border border-slate-200 dark:border-slate-800' },
+                e('button', { type: 'button', onClick: () => applyHeadingBlock('H1'), className: toolBtnCls, title: 'Heading 1' }, 'H1'),
+                e('button', { type: 'button', onClick: () => applyHeadingBlock('H2'), className: toolBtnCls, title: 'Heading 2' }, 'H2'),
+                e('button', { type: 'button', onClick: () => applyHeadingBlock('H3'), className: toolBtnCls, title: 'Heading 3' }, 'H3'),
+                e('span', { className: 'w-px h-4 bg-slate-300 dark:bg-slate-700 mx-0.5' }),
+                e('button', { type: 'button', onClick: () => runJournalCmd('bold'), className: toolBtnCls + ' font-extrabold', title: 'Bold' }, 'B'),
+                e('button', { type: 'button', onClick: () => runJournalCmd('italic'), className: toolBtnCls + ' italic', title: 'Italic' }, 'I'),
+                e('button', { type: 'button', onClick: () => runJournalCmd('underline'), className: toolBtnCls + ' underline', title: 'Underline' }, 'U'),
+                e(
+                  'button',
+                  {
+                    type: 'button',
+                    onClick: applyHighlightMarker,
+                    className: 'tactile-btn px-2.5 py-1 rounded-lg bg-amber-300 text-slate-950 text-xs font-extrabold border border-amber-400',
+                    title: 'Highlight marker'
+                  },
+                  '🖍️ Highlight'
+                ),
+                e('span', { className: 'w-px h-4 bg-slate-300 dark:bg-slate-700 mx-0.5' }),
+                e('button', { type: 'button', onClick: () => runJournalCmd('insertUnorderedList'), className: toolBtnCls, title: 'Bullet list' }, '• List'),
+                e('button', { type: 'button', onClick: () => runJournalCmd('insertOrderedList'), className: toolBtnCls, title: 'Numbered list' }, '1. List'),
+                e(
+                  'button',
+                  {
+                    type: 'button',
+                    onClick: clearJournalFormatting,
+                    className: 'tactile-btn ml-auto px-2 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold',
+                    title: 'Reset formatting'
+                  },
+                  'Reset Style'
+                )
+              ),
+
+              // Editable Rich Note Canvas
+              e('div', {
+                ref: journalEditorRef,
+                contentEditable: true,
+                suppressContentEditableWarning: true,
+                'data-placeholder': 'Select text and tap H1/H2/H3, B/I/U, Highlight, or Lists...',
+                className:
+                  'solaris-journal-editor solaris-journal-content w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm'
               }),
+
               e(
                 'button',
                 {
-                  onClick: () => {
-                    if (!journalTitle.trim() || !journalBody.trim()) return;
-                    setState((s) => ({
-                      ...s,
-                      badges: s.badges + 150,
-                      journalEntries: [
-                        {
-                          id: 'jn-' + Date.now(),
-                          category: journalCat,
-                          title: journalTitle.trim(),
-                          content: journalBody.trim(),
-                          date: new Date().toLocaleDateString()
-                        },
-                        ...s.journalEntries
-                      ],
-                      lastUpdated: Date.now()
-                    }));
-                    setJournalTitle('');
-                    setJournalBody('');
-                    notify('Journal entry saved (+150 Badges)!');
-                  },
-                  className: 'w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs'
+                  onClick: saveJournalEntry,
+                  className: 'tactile-btn w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs'
                 },
-                'Save Log (+150 Badges)'
+                editingJournalId ? 'Update Log' : 'Save Log (+150 Badges)'
               )
             ),
+
             e(
               'div',
-              { className: 'lg:col-span-7 space-y-4' },
+              { className: 'lg:col-span-6 space-y-4' },
               e(
                 'div',
                 { className: 'flex flex-wrap gap-1.5' },
@@ -2199,7 +2979,7 @@
                       key: c,
                       onClick: () => setJournalFilter(c),
                       className:
-                        'px-3 py-1.5 rounded-xl text-xs font-bold ' +
+                        'tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold ' +
                         (journalFilter === c ? 'bg-sky-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800')
                     },
                     c
@@ -2211,16 +2991,24 @@
                   'div',
                   {
                     key: entry.id,
-                    className: 'p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5'
+                    className: 'solaris-pop-card p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2'
                   },
                   e(
                     'div',
-                    { className: 'flex items-center justify-between' },
+                    { className: 'flex items-center justify-between gap-2' },
                     e('span', { className: 'px-2.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[11px] font-bold' }, entry.category),
                     e(
                       'div',
-                      { className: 'flex items-center gap-2' },
+                      { className: 'flex items-center gap-2.5' },
                       e('span', { className: 'text-xs font-mono text-slate-400' }, entry.date),
+                      e(
+                        'button',
+                        {
+                          onClick: () => startEditingEntry(entry),
+                          className: 'tactile-btn text-xs text-sky-600 dark:text-sky-400 font-bold'
+                        },
+                        'Edit'
+                      ),
                       e(
                         'button',
                         {
@@ -2230,14 +3018,17 @@
                               journalEntries: s.journalEntries.filter((x) => x.id !== entry.id),
                               lastUpdated: Date.now()
                             })),
-                          className: 'text-xs text-rose-500 font-bold'
+                          className: 'tactile-btn text-xs text-rose-500 font-bold'
                         },
                         'Delete'
                       )
                     )
                   ),
                   e('h4', { className: 'text-base font-extrabold text-slate-900 dark:text-white' }, entry.title),
-                  e('p', { className: 'text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line' }, entry.content)
+                  e('div', {
+                    className: 'solaris-journal-content text-sm text-slate-600 dark:text-slate-300',
+                    dangerouslySetInnerHTML: { __html: normalizeJournalHtml(entry.content) }
+                  })
                 )
               )
             )
@@ -2245,10 +3036,9 @@
         };
 
         // =====================================================================
-        // MODALS & DRAWERS
+        // MODALS & INTERACTIVE ABBY AI DRAWER
         // =====================================================================
 
-        // 1. Pioneer Podcast Add/Edit Quote Modal
         const renderPodcastModal = () =>
           podcastModalOpen &&
           e(
@@ -2256,7 +3046,7 @@
             { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
             e(
               'div',
-              { className: 'w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-300 dark:border-amber-500/40 p-5 shadow-2xl space-y-3' },
+              { className: 'solaris-pop-card w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-300 dark:border-amber-500/40 p-5 shadow-2xl space-y-3' },
               e(
                 'div',
                 { className: 'flex items-center justify-between' },
@@ -2302,13 +3092,12 @@
               e(
                 'div',
                 { className: 'flex justify-end gap-2 pt-2' },
-                e('button', { onClick: () => setPodcastModalOpen(false), className: 'px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold' }, 'Cancel'),
-                e('button', { onClick: saveQuote, className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold' }, 'Save Quote')
+                e('button', { onClick: () => setPodcastModalOpen(false), className: 'tactile-btn px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold' }, 'Cancel'),
+                e('button', { onClick: saveQuote, className: 'tactile-btn px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold' }, 'Save Quote')
               )
             )
           );
 
-        // 2. Student Parameters Edit Targets Modal
         const renderTargetsModal = () =>
           targetsModalOpen &&
           e(
@@ -2316,7 +3105,7 @@
             { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
             e(
               'div',
-              { className: 'w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-3' },
+              { className: 'solaris-pop-card w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-3' },
               e(
                 'div',
                 { className: 'flex items-center justify-between' },
@@ -2364,16 +3153,15 @@
                 {
                   onClick: () => {
                     setTargetsModalOpen(false);
-                    notify('Student Parameters saved!');
+                    notify('Student Parameters saved!', '⚡');
                   },
-                  className: 'w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
+                  className: 'tactile-btn w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
                 },
                 'Done'
               )
             )
           );
 
-        // 3. Stage Goal Edit Modal
         const renderGoalModal = () =>
           goalModalOpen &&
           e(
@@ -2381,7 +3169,7 @@
             { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
             e(
               'div',
-              { className: 'w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 p-5 shadow-2xl space-y-3' },
+              { className: 'solaris-pop-card w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 p-5 shadow-2xl space-y-3' },
               e('h3', { className: 'text-base font-extrabold' }, '🚩 Edit Stage Goal'),
               e('input', {
                 type: 'text',
@@ -2400,16 +3188,15 @@
                 {
                   onClick: () => {
                     setGoalModalOpen(false);
-                    notify('Stage Goal updated!');
+                    notify('Stage Goal updated!', '🚩');
                   },
-                  className: 'w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
+                  className: 'tactile-btn w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
                 },
                 'Save Stage Goal'
               )
             )
           );
 
-        // 4. School Store (Konbini Mart) Modal
         const renderStoreModal = () =>
           storeModalOpen &&
           e(
@@ -2417,7 +3204,7 @@
             { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
             e(
               'div',
-              { className: 'w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-300 dark:border-amber-500/40 p-6 shadow-2xl space-y-4' },
+              { className: 'solaris-pop-card w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-300 dark:border-amber-500/40 p-6 shadow-2xl space-y-4' },
               e(
                 'div',
                 { className: 'flex items-center justify-between' },
@@ -2447,9 +3234,9 @@
                     e(
                       'button',
                       {
-                        onClick: () => {
+                        onClick: (ev) => {
                           if (state.badges < item.cost) {
-                            notify('Not enough Badges yet!');
+                            notify('Not enough Badges yet!', '🪙');
                             return;
                           }
                           setState((s) => ({
@@ -2458,9 +3245,10 @@
                             fatigue: Math.max(0, s.fatigue - item.fatigueDrop),
                             lastUpdated: Date.now()
                           }));
-                          notify(`Purchased ${item.name}! Fatigue reduced by ${item.fatigueDrop}%!`);
+                          triggerPopBurst(item.icon, ev.clientX, ev.clientY);
+                          notify(`Enjoyed ${item.name}! Fatigue -${item.fatigueDrop}%!`, item.icon);
                         },
-                        className: 'w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono font-extrabold text-xs'
+                        className: 'tactile-btn w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono font-extrabold text-xs'
                       },
                       `🪙 ${item.cost}`
                     )
@@ -2470,7 +3258,6 @@
             )
           );
 
-        // 5. Student Profile ID Card Modal
         const renderProfileModal = () =>
           profileModalOpen &&
           e(
@@ -2478,7 +3265,7 @@
             { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
             e(
               'div',
-              { className: 'w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-sky-300 dark:border-sky-600/50 p-6 shadow-2xl space-y-3' },
+              { className: 'solaris-pop-card w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-sky-300 dark:border-sky-600/50 p-6 shadow-2xl space-y-3' },
               e(
                 'div',
                 { className: 'flex items-center justify-between' },
@@ -2509,66 +3296,16 @@
                 {
                   onClick: () => {
                     setProfileModalOpen(false);
-                    notify('Student ID Card updated!');
+                    notify('Student ID Card updated!', '🪪');
                   },
-                  className: 'w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs mt-2'
+                  className: 'tactile-btn w-full py-2.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs mt-2'
                 },
                 'Save ID Card'
               )
             )
           );
 
-        // 6. 5-Minute Ignition Timer Modal
-        const renderTimerModal = () =>
-          timerModalOpen &&
-          e(
-            'div',
-            { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4' },
-            e(
-              'div',
-              { className: 'w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-400 p-6 shadow-2xl text-center space-y-4' },
-              e('div', { className: 'text-xs font-mono font-extrabold uppercase text-amber-600 dark:text-amber-400' }, '⚡ 5-MINUTE IGNITION PROTOCOL'),
-              e('div', { className: 'text-sm font-bold text-slate-700 dark:text-slate-200 truncate' }, timerTitle),
-              e(
-                'div',
-                { className: 'font-mono text-5xl font-extrabold text-slate-900 dark:text-white' },
-                `${String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:${String(timerSeconds % 60).padStart(2, '0')}`
-              ),
-              e(
-                'div',
-                { className: 'flex justify-center gap-2' },
-                e(
-                  'button',
-                  {
-                    onClick: () => setTimerRunning((r) => !r),
-                    className: 'px-5 py-2 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
-                  },
-                  timerRunning ? '⏸ Pause' : '▶ Resume'
-                ),
-                e(
-                  'button',
-                  {
-                    onClick: () => {
-                      setTimerRunning(false);
-                      setTimerSeconds(300);
-                    },
-                    className: 'px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold'
-                  },
-                  '↺ Reset'
-                ),
-                e(
-                  'button',
-                  {
-                    onClick: () => setTimerModalOpen(false),
-                    className: 'px-4 py-2 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold'
-                  },
-                  'Close'
-                )
-              )
-            )
-          );
-
-        // 7. Abby Personal Chat AI Assistant Slide-Over Drawer
+        // MORE INTERACTIVE ABBY AI DRAWER WITH QUICK ACTION CHIPS & LIVE CHECK-INS
         const renderAbbyDrawer = () =>
           abbyDrawerOpen &&
           e(
@@ -2576,8 +3313,7 @@
             { className: 'fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex justify-end' },
             e(
               'div',
-              { className: 'w-full max-w-md h-full bg-white dark:bg-[#0e1525] border-l border-amber-300 dark:border-amber-500/30 flex flex-col shadow-2xl' },
-              // Drawer Header
+              { className: 'solaris-pop-card w-full max-w-md h-full bg-white dark:bg-[#0e1525] border-l border-amber-300 dark:border-amber-500/30 flex flex-col shadow-2xl' },
               e(
                 'div',
                 { className: 'p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-amber-50/70 dark:bg-amber-950/25' },
@@ -2588,8 +3324,12 @@
                   e(
                     'div',
                     null,
-                    e('h3', { className: 'text-sm font-extrabold' }, 'Abby • Personal AI Assistant'),
-                    e('div', { className: 'text-[11px] font-mono text-amber-700 dark:text-amber-300' }, geminiKey ? 'Gemini AI Active' : 'Smart Local Schedule Mode')
+                    e('h3', { className: 'text-sm font-extrabold' }, 'Abby • Interactive Study Buddy'),
+                    e(
+                      'div',
+                      { className: 'text-[11px] font-mono text-amber-700 dark:text-amber-300' },
+                      `${geminiKey ? 'Gemini AI' : 'Smart Companion'} · Fatigue ${state.fatigue}%`
+                    )
                   )
                 ),
                 e(
@@ -2599,7 +3339,7 @@
                     'button',
                     {
                       onClick: () => setAbbyKeyPanel((v) => !v),
-                      className: 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold'
+                      className: 'tactile-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold'
                     },
                     '⚙️ AI Key'
                   ),
@@ -2607,19 +3347,18 @@
                     'button',
                     {
                       onClick: () => setAbbyDrawerOpen(false),
-                      className: 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-xs font-bold'
+                      className: 'tactile-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-xs font-bold'
                     },
                     '✕'
                   )
                 )
               ),
 
-              // Optional Gemini Key Box
               abbyKeyPanel &&
                 e(
                   'div',
                   { className: 'p-3 bg-slate-100 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 space-y-2' },
-                  e('p', { className: 'text-[11px] text-slate-600 dark:text-slate-300' }, 'Optional: Paste a free Google AI Studio (Gemini) API key for full conversational AI in Abby’s voice.'),
+                  e('p', { className: 'text-[11px] text-slate-600 dark:text-slate-300' }, 'Optional: Paste a free Google AI Studio (Gemini) API key for live AI chat in Abby’s voice.'),
                   e(
                     'div',
                     { className: 'flex gap-2' },
@@ -2636,23 +3375,30 @@
                         onClick: () => {
                           localStorage.setItem(GEMINI_KEY_STORAGE, geminiKey.trim());
                           setAbbyKeyPanel(false);
-                          notify(geminiKey.trim() ? 'Gemini API Key saved!' : 'Switched to Smart Local Mode.');
+                          notify(geminiKey.trim() ? 'Gemini API Key saved!' : 'Switched to Smart Local Mode.', '✦');
                         },
-                        className: 'px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs'
+                        className: 'tactile-btn px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs'
                       },
                       'Save'
                     )
                   )
                 ),
 
-              // Chat Feed
+              // Live Status Strip inside Abby Drawer
+              e(
+                'div',
+                { className: 'px-4 py-2 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px] font-mono' },
+                e('span', { className: 'font-bold text-sky-600 dark:text-sky-400' }, `Timer: ${timerLabel} (${minsFormatted}:${secsFormatted})`),
+                e('span', { className: 'font-bold text-amber-600 dark:text-amber-400' }, `${pendingAssignmentsCount} Tasks Left`)
+              ),
+
               e(
                 'div',
                 { className: 'flex-1 overflow-y-auto p-4 space-y-3' },
                 state.abbyChatHistory.map((m) =>
                   e(
                     'div',
-                    { key: m.id, className: 'flex flex-col ' + (m.sender === 'user' ? 'items-end' : 'items-start') },
+                    { key: m.id, className: 'solaris-pop-card flex flex-col ' + (m.sender === 'user' ? 'items-end' : 'items-start') },
                     e(
                       'div',
                       {
@@ -2671,24 +3417,28 @@
                 e('div', { ref: abbyEndRef })
               ),
 
-              // Quick Prompt Pills
+              // Interactive Action Chips
               e(
                 'div',
                 { className: 'px-3 py-2 border-t border-slate-200 dark:border-slate-800 flex gap-1.5 overflow-x-auto' },
-                ["What's next on my agenda?", "How's my fatigue?", 'Check my rank parameters', 'Start 5m timer'].map((q) =>
+                [
+                  { label: '⚡ Start 5m Spark', action: () => { applyTimerPreset(FOCUS_PRESETS[0], true); sendAbbyChat('Start 5m spark'); } },
+                  { label: '🍅 25m Pomodoro', action: () => { applyTimerPreset(FOCUS_PRESETS[1], true); sendAbbyChat('Start 25m pomodoro'); } },
+                  { label: '📅 Calendar & Tasks', action: () => sendAbbyChat('Check my assignments and calendar sync') },
+                  { label: '💪 Study Check-In', action: () => sendAbbyChat('Give me a quick study check-in on my rank and fatigue') }
+                ].map((chip) =>
                   e(
                     'button',
                     {
-                      key: q,
-                      onClick: () => sendAbbyChat(q),
-                      className: 'px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold whitespace-nowrap hover:bg-amber-200/60'
+                      key: chip.label,
+                      onClick: chip.action,
+                      className: 'tactile-btn px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-slate-800 border border-amber-300/70 dark:border-slate-700 text-[11px] font-bold whitespace-nowrap hover:bg-amber-200'
                     },
-                    q
+                    chip.label
                   )
                 )
               ),
 
-              // Input Form
               e(
                 'div',
                 { className: 'p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2' },
@@ -2706,7 +3456,7 @@
                   'button',
                   {
                     onClick: () => sendAbbyChat(),
-                    className: 'px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
+                    className: 'tactile-btn px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs'
                   },
                   'Send'
                 )
@@ -2714,7 +3464,6 @@
             )
           );
 
-        // 8. Account & Sync Modal (Firebase Google Sign-In + Sync Code + JSON)
         const renderSyncModal = () =>
           syncModalOpen &&
           e(
@@ -2722,7 +3471,7 @@
             { className: 'fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' },
             e(
               'div',
-              { className: 'w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 p-6 shadow-2xl space-y-4' },
+              { className: 'solaris-pop-card w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 p-6 shadow-2xl space-y-4' },
               e(
                 'div',
                 { className: 'flex items-center justify-between' },
@@ -2752,9 +3501,17 @@
                     'button',
                     {
                       onClick: () => connectFirebase(firebaseCfgStr),
-                      className: 'px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold'
+                      className: 'tactile-btn px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold'
                     },
                     'Save Config'
+                  ),
+                  e(
+                    'button',
+                    {
+                      onClick: forceSyncNow,
+                      className: 'tactile-btn px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold'
+                    },
+                    '☁️ Sync Now'
                   ),
                   !fbUser
                     ? e(
@@ -2764,12 +3521,12 @@
                             try {
                               if (!window.firebase.apps.length) connectFirebase(firebaseCfgStr);
                               await window.firebase.auth().signInWithPopup(new window.firebase.auth.GoogleAuthProvider());
-                              notify('Signed in with Google!');
+                              notify('Signed in with Google!', '🟢');
                             } catch (err) {
-                              notify('Sign-In failed: check Firebase Authorized Domains.');
+                              notify('Sign-In failed: check Firebase Authorized Domains.', '⚠️');
                             }
                           },
-                          className: 'px-4 py-1.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
+                          className: 'tactile-btn px-4 py-1.5 rounded-xl bg-sky-600 text-white font-extrabold text-xs'
                         },
                         'Continue with Google'
                       )
@@ -2779,9 +3536,9 @@
                           onClick: async () => {
                             await window.firebase.auth().signOut();
                             setFbUser(null);
-                            notify('Signed out.');
+                            notify('Signed out.', '👋');
                           },
-                          className: 'px-4 py-1.5 rounded-xl bg-rose-500/20 text-rose-500 font-bold text-xs'
+                          className: 'tactile-btn px-4 py-1.5 rounded-xl bg-rose-500/20 text-rose-500 font-bold text-xs'
                         },
                         `Sign Out (${fbUser.email})`
                       )
@@ -2806,9 +3563,9 @@
                     {
                       onClick: () => {
                         setSyncCodeBox(btoa(unescape(encodeURIComponent(JSON.stringify(state)))));
-                        notify('Sync Code generated!');
+                        notify('Sync Code generated!', '🔑');
                       },
-                      className: 'px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs'
+                      className: 'tactile-btn px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs'
                     },
                     'Generate Code'
                   ),
@@ -2820,12 +3577,12 @@
                           const data = JSON.parse(decodeURIComponent(escape(atob(syncCodeBox.trim()))));
                           setState({ ...DEFAULT_STATE, ...data, lastUpdated: Date.now() });
                           setSyncModalOpen(false);
-                          notify('Restored from Sync Code!');
+                          notify('Restored from Sync Code!', '✨');
                         } catch (err) {
-                          notify('Invalid Sync Code.');
+                          notify('Invalid Sync Code.', '⚠️');
                         }
                       },
-                      className: 'px-3.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-xs'
+                      className: 'tactile-btn px-3.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-xs'
                     },
                     'Import Code'
                   )
@@ -2852,17 +3609,33 @@
           renderGoalModal(),
           renderStoreModal(),
           renderProfileModal(),
-          renderTimerModal(),
           renderAbbyDrawer(),
           renderSyncModal(),
+
+          // Floating Sparkle Pop Bursts on Interactions
+          bursts.map((b) =>
+            e(
+              'div',
+              {
+                key: b.id,
+                style: { left: b.x + 'px', top: b.y + 'px' },
+                className: 'solaris-sparkle-burst fixed z-50 pointer-events-none text-lg select-none'
+              },
+              b.emoji
+            )
+          ),
+
+          // Springy Pop-Up Toast
           toast &&
             e(
               'div',
               {
+                key: toast.id,
                 className:
-                  'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-amber-400 text-amber-200 dark:text-slate-950 font-extrabold text-xs shadow-xl'
+                  'solaris-toast-pop fixed bottom-5 left-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-amber-400 text-amber-200 dark:text-slate-950 font-extrabold text-xs shadow-xl flex items-center gap-2'
               },
-              toast
+              e('span', null, toast.emoji),
+              e('span', null, toast.msg)
             )
         );
       }
