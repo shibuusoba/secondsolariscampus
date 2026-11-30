@@ -22,10 +22,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Firebase Compat SDKs for Email/Password Auth, Google Sign-In & Firestore Cloud Sync -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Firebase 10.14.1 Compat SDKs (App, Auth, Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <style>
     /* Classic Second Solaris Cream Dotted Paper Canvas */
@@ -65,12 +65,19 @@
       0% { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
       100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% - 46px)) scale(1.25); }
     }
+    @keyframes slideFadeIn {
+      0% { opacity: 0; transform: translateX(8px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
     .solaris-pop-card {
       animation: solarisPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
       transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
     }
     .solaris-pop-card:hover {
       transform: translateY(-2px);
+    }
+    .slide-fade-enter {
+      animation: slideFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .tactile-btn {
       transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, box-shadow 0.15s ease;
@@ -100,7 +107,7 @@
       animation: burstFloatUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
     @media (prefers-reduced-motion: reduce) {
-      .solaris-pop-card, .tactile-btn, .abby-mascot-float, .abby-squish-anim, .abby-eye-blink, .click-burst-particle {
+      .solaris-pop-card, .slide-fade-enter, .tactile-btn, .abby-mascot-float, .abby-squish-anim, .abby-eye-blink, .click-burst-particle {
         animation: none !important;
         transition: none !important;
       }
@@ -187,11 +194,23 @@
         { id: 'deskplant', name: 'Mini Potted Monstera', cat: 'Campus & Cosy', price: 640, icon: '🪴', effectLabel: 'Aesthetics +5 · Fatigue -5%', fatigueDelta: -5, statKey: 'Aesthetics', statDelta: 5 }
       ];
 
+      const GCAL_CATEGORIES = {
+        lecture: { label: 'Sapphire Lecture', bg: 'bg-sky-500/20 border-sky-500 text-sky-950 dark:text-sky-100', dot: 'bg-sky-500' },
+        study: { label: 'Amber Deep Study', bg: 'bg-amber-500/20 border-amber-500 text-amber-950 dark:text-amber-100', dot: 'bg-amber-500' },
+        lab: { label: 'Emerald Lab / Practice', bg: 'bg-emerald-500/20 border-emerald-500 text-emerald-950 dark:text-emerald-100', dot: 'bg-emerald-500' },
+        creative: { label: 'Violet Creative / Club', bg: 'bg-purple-500/20 border-purple-500 text-purple-950 dark:text-purple-100', dot: 'bg-purple-500' },
+        rest: { label: 'Rose Rest / Break', bg: 'bg-rose-500/20 border-rose-500 text-rose-950 dark:text-rose-100', dot: 'bg-rose-500' }
+      };
+
       // =========================================================================
       // STRICTLY GENERIC DEFAULT STATE (ZERO PERSONAL DATA IN SOURCE CODE)
       // =========================================================================
       function createGenericDefaultState(uid) {
         const shortCode = uid ? uid.slice(0, 6).toUpperCase() : '000001';
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const futureDateObj = new Date(Date.now() + 21 * 86400000);
+        const futureIso = futureDateObj.toISOString().slice(0, 10);
+
         return {
           themeMode: localStorage.getItem(THEME_PREF_KEY) || 'light',
           activeTab: 'hub',
@@ -201,6 +220,7 @@
           streakDays: 1,
           abbyLineIndex: 0,
           podcastIndex: 0,
+          activeSlideIndex: 0,
           profile: {
             name: 'Student',
             major: 'General Studies',
@@ -212,11 +232,49 @@
             targets: 'Complete weekly tasks on time',
             dream: 'Build a life I am proud of'
           },
-          stageGoal: {
-            title: 'Midterm & Semester Milestone',
-            dueDate: '2026-12-15',
-            progress: 20
-          },
+          goalSlides: [
+            {
+              id: 'slide-1',
+              type: 'countdown',
+              badge: '⏳ TARGET COUNTDOWN',
+              title: 'Major Milestone & Application Window',
+              startDate: todayIso,
+              targetDate: futureIso,
+              targetTime: '23:59',
+              progress: 30,
+              checklist: [
+                { id: 'sc-1', text: 'Gather required transcripts & portfolio notes', done: true },
+                { id: 'sc-2', text: 'Draft personal statement & study plan', done: false },
+                { id: 'sc-3', text: 'Final review 48 hours before deadline', done: false }
+              ]
+            },
+            {
+              id: 'slide-2',
+              type: 'progress',
+              badge: '🚩 STAGE GOAL',
+              title: 'Semester Assessment & Midterms',
+              startDate: todayIso,
+              targetDate: futureIso,
+              targetTime: '18:00',
+              progress: 25,
+              checklist: []
+            },
+            {
+              id: 'slide-3',
+              type: 'checklist',
+              badge: '📋 WEEKLY FOCUS',
+              title: 'Things I Have To Do This Week',
+              startDate: todayIso,
+              targetDate: futureIso,
+              targetTime: '21:00',
+              progress: 40,
+              checklist: [
+                { id: 'sc-4', text: 'Complete 3 deep-focus Pomodoro blocks', done: false },
+                { id: 'sc-5', text: 'Clear all High-priority assignments before Friday', done: false },
+                { id: 'sc-6', text: 'Keep Fatigue below 60% with scheduled breaks', done: true }
+              ]
+            }
+          ],
           params: {
             Popularity: { value: 250, target: 1000, icon: '🔥', color: '#ea580c' },
             Knowledge: { value: 40, target: 200, icon: '📘', color: '#0284c7' },
@@ -225,24 +283,32 @@
             Physique: { value: 35, target: 150, icon: '⚡', color: '#059669' }
           },
           agenda: [
-            { id: 'ag-1', day: 'Mon', time: '08:00–09:30', category: 'MORNING FOCUS', title: 'Warm-Up Review & Daily Planning', fatigueDelta: 5, done: false, locked: false, color: 'sky' },
+            { id: 'ag-1', day: 'Mon', time: '08:00–09:30', category: 'MORNING FOCUS', title: 'Warm-Up Review & Daily Planning', fatigueDelta: 6, done: false, locked: false, color: 'sky' },
             { id: 'ag-2', day: 'Mon', time: '10:00–12:00', category: 'CORE STUDY', title: 'Primary Lecture & Practice Problems', fatigueDelta: 12, done: false, locked: false, color: 'amber' },
             { id: 'ag-3', day: 'Mon', time: '19:30–21:00', category: 'ME TIME / REST', title: 'Evening Recharge & Hobby Wind-Down', fatigueDelta: -20, done: false, locked: true, color: 'rose' },
             { id: 'ag-4', day: 'Sun', time: '09:00–11:00', category: 'WEEKLY REVIEW', title: 'Organize Notes & Upcoming Week', fatigueDelta: 8, done: false, locked: false, color: 'emerald' }
           ],
+          calendarView: 'week',
+          calendarBlocks: [
+            { id: 'cb-1', day: 'Mon', startHour: 8, durationHours: 1.5, title: 'Morning Warm-Up & Planning', category: 'lecture', fatigueDelta: 6, done: false },
+            { id: 'cb-2', day: 'Mon', startHour: 10, durationHours: 2, title: 'Core Study & Problem Set', category: 'study', fatigueDelta: 12, done: false },
+            { id: 'cb-3', day: 'Mon', startHour: 19, durationHours: 1.5, title: 'Evening Recharge & Rest', category: 'rest', fatigueDelta: -18, done: false },
+            { id: 'cb-4', day: 'Wed', startHour: 14, durationHours: 2, title: 'Lab Worksheet & Group Review', category: 'lab', fatigueDelta: 12, done: false },
+            { id: 'cb-5', day: 'Fri', startHour: 16, durationHours: 1.5, title: 'Club Session & Creative Work', category: 'creative', fatigueDelta: 6, done: false }
+          ],
           assignments: [
-            { id: 'as-1', title: 'Weekly Reading Summary & Quiz Prep', course: 'CORE-101', dueDate: '2026-12-05', dueTime: '23:59', priority: 'High', done: false, gcalSynced: false },
-            { id: 'as-2', title: 'Lab Worksheet & Problem Set #1', course: 'LAB-102', dueDate: '2026-12-08', dueTime: '18:00', priority: 'Medium', done: false, gcalSynced: false }
+            { id: 'as-1', title: 'Weekly Reading Summary & Quiz Prep', course: 'CORE-101', dueDate: futureIso, priority: 'high', estMinutes: 90, fatigueCost: 12, done: false, gcalSynced: false },
+            { id: 'as-2', title: 'Lab Worksheet & Problem Set #1', course: 'LAB-102', dueDate: futureIso, priority: 'medium', estMinutes: 120, fatigueCost: 20, done: false, gcalSynced: false },
+            { id: 'as-3', title: 'Organize Lecture Flashcards', course: 'STUDY-105', dueDate: futureIso, priority: 'low', estMinutes: 30, fatigueCost: 6, done: false, gcalSynced: false }
           ],
           journalEntries: [
             {
               id: 'jn-1',
               title: 'Day 1 — Setting Up My Personal Campus Hub',
-              date: new Date().toISOString().slice(0, 10),
-              html: '<h3>First Entry</h3><ul><li>Customize my Student ID profile and targets.</li><li><mark>Tip:</mark> Use the 5-minute Spark timer whenever getting started feels tough!</li></ul>'
+              date: todayIso,
+              html: '<h3>First Entry</h3><ul><li>Customize my Student ID profile and Stage Goal countdown slides.</li><li><mark>Tip:</mark> Use the 5-minute Spark timer whenever getting started feels tough!</li></ul>'
             }
           ],
-          gcalEmbedUrl: 'https://calendar.google.com/calendar/embed?src=en.usa%23holiday%40group.v.calendar.google.com&ctz=UTC',
           timer: {
             modeLabel: '5m Spark',
             totalSeconds: 300,
@@ -257,14 +323,19 @@
       // RUNTIME STATE (ISOLATED PER SIGNED-IN USER)
       // =========================================================================
       let state = createGenericDefaultState(null);
-      let activeModal = null; // 'profile' | 'store' | 'sync' | 'targets' | null
+      let activeModal = null; // 'profile' | 'store' | 'sync' | 'targets' | 'slides' | 'calblock' | 'editas' | null
       let storeFilter = 'All';
+      let assignmentFilter = 'all'; // 'all' | 'high' | 'medium' | 'low'
+      let assignmentSortByPriority = false;
+      let editingAssignmentId = null;
       let editingJournalId = null;
+      let editingCalBlock = null; // { id?, day, startHour, durationHours, title, category, fatigueDelta }
       let abbyDrawerOpen = false;
       let abbyChatHistory = [];
       let abbyTransientMood = null;
       let abbyTransientTimer = null;
       let abbySquishActive = false;
+      let carouselPaused = false;
 
       // Firebase Auth, Onboarding & Isolation Runtime
       let fbUser = null;
@@ -272,7 +343,7 @@
       let fbUnsubscribeSnapshot = null;
       let fbAuthChecked = false;
       let fbStatus = 'Ready · second-solaris-campus';
-      let gateAuthMode = 'signup'; // Default to 'signup' for first-time visitors
+      let gateAuthMode = 'signup';
       let gateErrorMsg = '';
       let gateBusy = false;
       let showOnboardingModal = false;
@@ -281,12 +352,71 @@
       let remoteSyncLock = false;
       let saveDebounceTimer = null;
 
-      function cloneObj(o) {
-        return JSON.parse(JSON.stringify(o));
-      }
-
       function getUidStorageKey(uid) {
         return USER_STORAGE_PREFIX + uid;
+      }
+
+      function normalizeLoadedState(parsed, uid) {
+        const base = createGenericDefaultState(uid);
+        const merged = {
+          ...base,
+          ...parsed,
+          profile: { ...base.profile, ...(parsed.profile || {}) },
+          params: { ...base.params, ...(parsed.params || {}) },
+          timer: { ...base.timer, ...(parsed.timer || {}), running: false }
+        };
+
+        // Migrate legacy single stageGoal into goalSlides if needed
+        if (!Array.isArray(parsed.goalSlides) || parsed.goalSlides.length === 0) {
+          if (parsed.stageGoal) {
+            merged.goalSlides = [
+              {
+                id: 'slide-migrated-1',
+                type: 'progress',
+                badge: '🚩 STAGE GOAL',
+                title: parsed.stageGoal.title || 'Stage Goal',
+                startDate: new Date().toISOString().slice(0, 10),
+                targetDate: parsed.stageGoal.dueDate || base.goalSlides[0].targetDate,
+                targetTime: '23:59',
+                progress: Number(parsed.stageGoal.progress) || 25,
+                checklist: []
+              },
+              ...base.goalSlides.slice(1)
+            ];
+          } else {
+            merged.goalSlides = base.goalSlides;
+          }
+        } else {
+          merged.goalSlides = parsed.goalSlides.map((s, idx) => ({
+            id: s.id || 'slide-' + idx,
+            type: s.type || 'countdown',
+            badge: s.badge || (s.type === 'countdown' ? '⏳ COUNTDOWN' : s.type === 'checklist' ? '📋 FOCUS LIST' : '🚩 STAGE GOAL'),
+            title: s.title || 'Goal Milestone',
+            startDate: s.startDate || new Date().toISOString().slice(0, 10),
+            targetDate: s.targetDate || base.goalSlides[0].targetDate,
+            targetTime: s.targetTime || '23:59',
+            progress: typeof s.progress === 'number' ? s.progress : 25,
+            checklist: Array.isArray(s.checklist) ? s.checklist : []
+          }));
+        }
+
+        // Normalize assignments with priority, estMinutes, and fatigueCost
+        merged.assignments = (Array.isArray(parsed.assignments) ? parsed.assignments : base.assignments).map((a) => ({
+          ...a,
+          priority: ['high', 'medium', 'low'].includes(String(a.priority || '').toLowerCase())
+            ? String(a.priority).toLowerCase()
+            : 'medium',
+          estMinutes: Math.max(5, Number(a.estMinutes) || 60),
+          fatigueCost: Math.max(0, Math.min(100, Number(a.fatigueCost ?? 12)))
+        }));
+
+        if (!Array.isArray(parsed.calendarBlocks)) {
+          merged.calendarBlocks = base.calendarBlocks;
+        }
+        if (!['day', 'week'].includes(parsed.calendarView)) {
+          merged.calendarView = 'week';
+        }
+        return merged;
       }
 
       function loadUserLocalState(uid) {
@@ -294,23 +424,14 @@
         try {
           const raw = localStorage.getItem(getUidStorageKey(uid));
           if (!raw) return null;
-          const parsed = JSON.parse(raw);
-          const base = createGenericDefaultState(uid);
-          return {
-            ...base,
-            ...parsed,
-            profile: { ...base.profile, ...(parsed.profile || {}) },
-            stageGoal: { ...base.stageGoal, ...(parsed.stageGoal || {}) },
-            params: { ...base.params, ...(parsed.params || {}) },
-            timer: { ...base.timer, ...(parsed.timer || {}), running: false }
-          };
+          return normalizeLoadedState(JSON.parse(raw), uid);
         } catch (err) {
           return null;
         }
       }
 
       function persistState(pushRemote = true) {
-        if (!fbUser) return; // Never persist data without an authenticated account
+        if (!fbUser) return;
         state.lastUpdated = Date.now();
         try {
           localStorage.setItem(THEME_PREF_KEY, state.themeMode || 'light');
@@ -405,7 +526,6 @@
             fbAuthChecked = true;
 
             if (!user) {
-              // Wipe in-memory state immediately upon Sign Out so zero data lingers
               state = createGenericDefaultState(null);
               activeModal = null;
               showOnboardingModal = false;
@@ -416,7 +536,6 @@
               return;
             }
 
-            // Load UID-isolated local state or clean generic slate
             const cachedUserState = loadUserLocalState(user.uid);
             state = cachedUserState || createGenericDefaultState(user.uid);
             if (!cachedUserState && user.displayName) {
@@ -429,54 +548,34 @@
             abbyChatHistory = [
               {
                 sender: 'abby',
-                text: 'Yahallo, ' + (state.profile.name || 'Student') + '! Welcome to your personal Campus Hub. Want to kick off a 5-minute Spark or review your Readiness Gauge?'
+                text: 'Yahallo, ' + (state.profile.name || 'Student') + '! Welcome to your personal Campus Hub. Want to kick off a 5-minute Spark or check your countdown slides?'
               }
             ];
 
             gateErrorMsg = '';
             fbStatus = 'Synced: ' + (user.email || user.uid);
 
-            // Check Firestore for existing document at solaris_planners/${user.uid}
             try {
               const docRef = fbDb.collection('solaris_planners').doc(user.uid);
               const initialSnap = await docRef.get();
 
               if (initialSnap.exists && initialSnap.data() && initialSnap.data().payload) {
-                const incoming = initialSnap.data().payload;
-                const base = createGenericDefaultState(user.uid);
                 remoteSyncLock = true;
-                state = {
-                  ...base,
-                  ...incoming,
-                  profile: { ...base.profile, ...(incoming.profile || {}) },
-                  stageGoal: { ...base.stageGoal, ...(incoming.stageGoal || {}) },
-                  params: { ...base.params, ...(incoming.params || {}) },
-                  timer: { ...base.timer, ...(incoming.timer || {}), running: false }
-                };
+                state = normalizeLoadedState(initialSnap.data().payload, user.uid);
                 showOnboardingModal = false;
                 persistState(false);
                 setTimeout(() => { remoteSyncLock = false; }, 250);
               } else if (!cachedUserState) {
-                // Brand-new account with no Firestore save yet -> prompt New Student ID Onboarding
                 onboardingPfpUrl = user.photoURL || '';
                 showOnboardingModal = true;
               }
 
-              // Attach real-time cross-device Firestore listener for this UID only
               fbUnsubscribeSnapshot = docRef.onSnapshot((snap) => {
                 if (snap.exists && snap.data() && snap.data().payload) {
                   const incoming = snap.data().payload;
                   if ((incoming.lastUpdated || 0) > (state.lastUpdated || 0)) {
-                    const base = createGenericDefaultState(user.uid);
                     remoteSyncLock = true;
-                    state = {
-                      ...base,
-                      ...incoming,
-                      profile: { ...base.profile, ...(incoming.profile || {}) },
-                      stageGoal: { ...base.stageGoal, ...(incoming.stageGoal || {}) },
-                      params: { ...base.params, ...(incoming.params || {}) },
-                      timer: { ...base.timer, ...(incoming.timer || {}), running: false }
-                    };
+                    state = normalizeLoadedState(incoming, user.uid);
                     persistState(false);
                     applyThemeClass();
                     render();
@@ -508,7 +607,7 @@
       }
 
       // =========================================================================
-      // STRICT FIREBASE AUTHENTICATION HANDLERS (NO UNAUTHENTICATED BYPASS)
+      // STRICT FIREBASE AUTHENTICATION HANDLERS
       // =========================================================================
       async function handleEmailAuthSubmit(ev) {
         if (ev) ev.preventDefault();
@@ -699,6 +798,60 @@
           .replace(/"/g, '&quot;');
       }
 
+      function adjustFatigue(delta) {
+        state.fatigue = Math.max(0, Math.min(100, Math.round(state.fatigue + delta)));
+      }
+
+      function formatDurationMinutes(mins) {
+        const m = Math.max(5, Number(mins) || 30);
+        if (m < 60) return m + 'm';
+        const h = Math.floor(m / 60);
+        const rem = m % 60;
+        return rem === 0 ? h + 'h' : h + 'h ' + rem + 'm';
+      }
+
+      function formatHourSlot(hourFloat) {
+        const h = Math.floor(hourFloat);
+        const mins = Math.round((hourFloat - h) * 60);
+        return String(h).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
+      }
+
+      // =========================================================================
+      // COUNTDOWN HELPER FOR SLIDEABLE STAGE GOAL CAROUSEL
+      // =========================================================================
+      function computeCountdownMetrics(slide) {
+        const targetIso = (slide.targetDate || '2026-12-31') + 'T' + (slide.targetTime || '23:59') + ':00';
+        const targetMs = new Date(targetIso).getTime();
+        const startMs = new Date((slide.startDate || new Date().toISOString().slice(0, 10)) + 'T00:00:00').getTime();
+        const nowMs = Date.now();
+
+        if (isNaN(targetMs)) {
+          return { days: 0, hours: 0, mins: 0, expired: false, elapsedPct: 0, label: 'Set target date' };
+        }
+
+        const diffMs = targetMs - nowMs;
+        if (diffMs <= 0) {
+          return { days: 0, hours: 0, mins: 0, expired: true, elapsedPct: 100, label: 'Target Reached!' };
+        }
+
+        const days = Math.floor(diffMs / 86400000);
+        const hours = Math.floor((diffMs % 86400000) / 3600000);
+        const mins = Math.floor((diffMs % 3600000) / 60000);
+
+        let elapsedPct = 0;
+        if (!isNaN(startMs) && targetMs > startMs) {
+          elapsedPct = Math.max(4, Math.min(98, Math.round(((nowMs - startMs) / (targetMs - startMs)) * 100)));
+        }
+        return {
+          days,
+          hours,
+          mins,
+          expired: false,
+          elapsedPct,
+          label: days + 'd ' + String(hours).padStart(2, '0') + 'h ' + String(mins).padStart(2, '0') + 'm left'
+        };
+      }
+
       // =========================================================================
       // SUPER CUTE CUSTOM SVG ABBY MASCOT & MOOD ENGINE
       // =========================================================================
@@ -796,26 +949,29 @@
       }
 
       // =========================================================================
-      // CLASSIC ABBY DIALOGUE LINES (USES CURRENT USER'S PROFILE NAME)
+      // CLASSIC ABBY DIALOGUE LINES
       // =========================================================================
       function getAbbyDialogueLines() {
-        const pendingTasks = state.assignments.filter((a) => !a.done).length;
+        const pendingTasks = state.assignments.filter((a) => !a.done);
+        const highPriorityCount = pendingTasks.filter((a) => a.priority === 'high').length;
         const name = state.profile.name || 'Student';
-        const hour = new Date().getHours();
-        const lateNight = hour >= 22 || hour < 5;
+        const slides = state.goalSlides || [];
+        const activeSlide = slides[state.activeSlideIndex % Math.max(1, slides.length)];
 
         return [
-          lateNight
-            ? 'Whoa, hold everything, ' + name + '! Your Fatigue is at ' + state.fatigue + '% and it is past 10 PM! Even my stomach is growling in protest—hit the School Store for a cup ramen or iced matcha right now!'
-            : 'Whoa, hold everything, ' + name + '! Your Fatigue is at ' + state.fatigue + '%! Keep your pacing steady—grab a cup ramen or iced matcha in the School Store whenever your energy dips!',
-          'Hey ' + name + ', you still have ' + pendingTasks + ' active assignment' + (pendingTasks === 1 ? '' : 's') + ' on your board! Knock out a 5-minute Spark on the timer first and I’ll guard your snacks!',
-          'Your Stage Goal "' + state.stageGoal.title + '" is sitting at ' + state.stageGoal.progress + '% readiness! One clean study block today pushes you closer to your ' + state.profile.major + ' goals!',
-          'Don’t forget the Solaris golden rule, ' + name + ': clear your core study blocks first so you can unlock evening Me Time completely guilt-free!'
+          state.fatigue >= 60
+            ? 'Whoa, hold everything, ' + name + '! Your Fatigue just hit ' + state.fatigue + '%! Even my stomach is growling in protest—hit the School Store for a cup ramen or steam eye mask right now!'
+            : 'Whoa, hold everything, ' + name + '! Your Fatigue is at ' + state.fatigue + '%! Keep your pacing steady—every assignment and study block costs energy, so refuel in the School Store when needed!',
+          'Hey ' + name + ', you have ' + pendingTasks.length + ' active assignment' + (pendingTasks.length === 1 ? '' : 's') + ' (' + highPriorityCount + ' High Priority) on your board! Knock out a 5-minute Spark on the timer first!',
+          activeSlide && activeSlide.type === 'countdown'
+            ? 'Eyes on your countdown slide "' + activeSlide.title + '" (' + computeCountdownMetrics(activeSlide).label + ')! Steady daily steps beat last-minute cramming every time!'
+            : 'Don’t forget the Solaris golden rule, ' + name + ': balance high-fatigue coursework with scheduled rest blocks on your Time Calendar!',
+          'Need to map out your day, ' + name + '? Open the Time Calendar replica and click any hour slot to lock in your study blocks!'
         ];
       }
 
       // =========================================================================
-      // LIVE CLOCK & POMODORO TIMER ENGINE
+      // LIVE CLOCK, POMODORO TIMER & AUTO-SLIDING CAROUSEL ENGINE
       // =========================================================================
       function getLiveDateTimeParts() {
         const now = new Date();
@@ -834,6 +990,7 @@
         return String(m).padStart(2, '0') + ':' + String(rem).padStart(2, '0');
       }
 
+      // 1-second tick: live clock + active Pomodoro timer
       setInterval(() => {
         const clockEl = document.getElementById('live-clock-text');
         if (clockEl) {
@@ -853,15 +1010,26 @@
           } else {
             state.timer.running = false;
             state.timer.remainingSeconds = state.timer.totalSeconds;
+            const focusFatigue = state.timer.totalSeconds >= 2400 ? 12 : state.timer.totalSeconds >= 1200 ? 7 : 3;
+            adjustFatigue(focusFatigue);
             state.coins += 120;
             state.params.Thinking.value += 3;
             setTemporaryAbbyMood('happy', 3200);
             persistState(true);
-            showToast('Focus block cleared! +120 Coins & +3 Thinking!', '🎉');
+            showToast('Focus block cleared! +120 Coins, +3 Thinking, Fatigue +' + focusFatigue + '%', '🎉');
             render();
           }
         }
       }, 1000);
+
+      // 6-second auto-rotation for In-Game News Stage Goal Carousel
+      setInterval(() => {
+        if (!fbUser || state.activeTab !== 'hub' || activeModal || showOnboardingModal || carouselPaused) return;
+        if (Array.isArray(state.goalSlides) && state.goalSlides.length > 1) {
+          state.activeSlideIndex = (state.activeSlideIndex + 1) % state.goalSlides.length;
+          render();
+        }
+      }, 6000);
 
       function getParamRank(val, target) {
         const ratio = val / Math.max(1, target);
@@ -880,7 +1048,6 @@
         const root = document.getElementById('app');
         if (!root) return;
 
-        // Strictly require an authenticated Firebase account before showing planner UI
         if (!fbUser) {
           root.innerHTML = renderAuthGateHtml();
           bindAuthGateEvents();
@@ -904,7 +1071,7 @@
       }
 
       // =========================================================================
-      // STRICT SIGN-UP / SIGN-IN GATE SCREEN (DEFAULT: SIGN UP FOR NEW USERS)
+      // STRICT SIGN-UP / SIGN-IN GATE SCREEN
       // =========================================================================
       function renderAuthGateHtml() {
         const dt = getLiveDateTimeParts();
@@ -1024,7 +1191,7 @@
       }
 
       // =========================================================================
-      // NEW STUDENT ID ONBOARDING MODAL (FIRST-TIME ACCOUNTS ONLY)
+      // NEW STUDENT ID ONBOARDING MODAL
       // =========================================================================
       function renderOnboardingModalHtml() {
         if (!showOnboardingModal) return '';
@@ -1123,6 +1290,15 @@
           );
         };
 
+        const fatigueAlertCls =
+          state.fatigue >= 75
+            ? 'bg-rose-100 dark:bg-rose-950/70 border-rose-400 text-rose-900 dark:text-rose-200'
+            : state.fatigue >= 50
+            ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-400 text-amber-900 dark:text-amber-200'
+            : 'bg-[#fefce8] dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200';
+
+        const fatigueEmoji = state.fatigue >= 75 ? '😵‍💫' : state.fatigue >= 50 ? '😪' : '😊';
+
         return (
           '<header class="space-y-2.5">' +
           '<div class="flex flex-wrap items-center gap-3">' +
@@ -1148,8 +1324,8 @@
           themeBtn('dark', '🌙', 'Dark') +
           themeBtn('system', '💻', 'System') +
           '</div>' +
-          '<button id="btn-fatigue-pill" class="tactile-btn px-3.5 py-1 rounded-full bg-[#fefce8] dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-extrabold flex items-center gap-1.5">' +
-          '<span>😊</span><span>Fatigue ' + state.fatigue + '%</span>' +
+          '<button id="btn-fatigue-pill" title="Click for a quick breather (-5% Fatigue)" class="tactile-btn px-3.5 py-1 rounded-full border text-xs font-extrabold flex items-center gap-1.5 ' + fatigueAlertCls + '">' +
+          '<span>' + fatigueEmoji + '</span><span>Fatigue ' + state.fatigue + '%</span>' +
           '</button>' +
           '<button id="btn-coins-pill" class="tactile-btn px-3.5 py-1 rounded-full bg-[#fef9c3] dark:bg-yellow-950/50 border border-amber-300 dark:border-yellow-700 text-amber-900 dark:text-amber-200 font-mono text-xs font-extrabold flex items-center gap-1.5">' +
           '<span>🪙</span><span>' + state.coins.toLocaleString() + '</span>' +
@@ -1177,6 +1353,140 @@
       }
 
       // =========================================================================
+      // SLIDEABLE IN-GAME NEWS STYLE STAGE GOAL CAROUSEL
+      // =========================================================================
+      function renderStageGoalCarouselHtml() {
+        const slides = Array.isArray(state.goalSlides) && state.goalSlides.length > 0
+          ? state.goalSlides
+          : createGenericDefaultState(null).goalSlides;
+        const safeIdx = ((state.activeSlideIndex % slides.length) + slides.length) % slides.length;
+        const slide = slides[safeIdx];
+
+        const badgeColor =
+          slide.type === 'countdown'
+            ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950'
+            : slide.type === 'checklist'
+            ? 'bg-emerald-400 text-slate-950'
+            : 'bg-[#facc15] text-slate-950';
+
+        let bodyHtml = '';
+
+        if (slide.type === 'countdown') {
+          const cd = computeCountdownMetrics(slide);
+          bodyHtml =
+            '<div class="space-y-2.5">' +
+            '<div class="grid grid-cols-3 gap-2 text-center">' +
+            '<div class="p-2 rounded-2xl bg-sky-50 dark:bg-slate-950 border border-sky-200/80 dark:border-slate-800">' +
+            '<div class="font-mono text-xl sm:text-2xl font-extrabold text-[#0284c7] dark:text-sky-400">' + cd.days + '</div>' +
+            '<div class="font-mono text-[9px] font-extrabold uppercase text-slate-500">DAYS</div>' +
+            '</div>' +
+            '<div class="p-2 rounded-2xl bg-sky-50 dark:bg-slate-950 border border-sky-200/80 dark:border-slate-800">' +
+            '<div class="font-mono text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">' + String(cd.hours).padStart(2, '0') + '</div>' +
+            '<div class="font-mono text-[9px] font-extrabold uppercase text-slate-500">HOURS</div>' +
+            '</div>' +
+            '<div class="p-2 rounded-2xl bg-amber-50 dark:bg-slate-950 border border-amber-200/80 dark:border-slate-800">' +
+            '<div class="font-mono text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400">' + String(cd.mins).padStart(2, '0') + '</div>' +
+            '<div class="font-mono text-[9px] font-extrabold uppercase text-slate-500">MINS</div>' +
+            '</div>' +
+            '</div>' +
+            '<div class="space-y-1">' +
+            '<div class="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">' +
+            '<span>Timeline Elapsed</span>' +
+            '<span class="font-mono font-extrabold text-sky-700 dark:text-sky-300">' + cd.elapsedPct + '%</span>' +
+            '</div>' +
+            '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
+            '<div class="h-full rounded-full bg-gradient-to-r from-[#0284c7] via-[#38bdf8] to-[#f59e0b]" style="width:' + cd.elapsedPct + '%"></div>' +
+            '</div>' +
+            '</div>' +
+            (Array.isArray(slide.checklist) && slide.checklist.length > 0
+              ? '<div class="space-y-1 pt-0.5">' +
+                slide.checklist.slice(0, 2).map((chk) =>
+                  '<button type="button" data-toggle-slide-chk="' + slide.id + ':' + chk.id + '" class="w-full text-left flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-sky-600">' +
+                  '<span class="w-4 h-4 rounded border border-slate-300 dark:border-slate-700 flex items-center justify-center text-[10px] ' + (chk.done ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white dark:bg-slate-950') + '">' + (chk.done ? '✓' : '') + '</span>' +
+                  '<span class="truncate ' + (chk.done ? 'line-through opacity-60' : '') + '">' + escapeHtml(chk.text) + '</span>' +
+                  '</button>'
+                ).join('') +
+                '</div>'
+              : '') +
+            '</div>';
+        } else if (slide.type === 'checklist') {
+          const items = Array.isArray(slide.checklist) ? slide.checklist : [];
+          const doneCnt = items.filter((i) => i.done).length;
+          bodyHtml =
+            '<div class="space-y-2">' +
+            '<div class="flex items-center justify-between text-[11px] font-bold text-slate-500">' +
+            '<span>Action Items</span>' +
+            '<span class="font-mono font-extrabold text-emerald-600 dark:text-emerald-400">' + doneCnt + '/' + items.length + ' Done</span>' +
+            '</div>' +
+            '<div class="space-y-1.5 max-h-[115px] overflow-y-auto pr-1">' +
+            (items.length === 0
+              ? '<div class="text-xs text-slate-400 italic">Click "Edit Slides" to add tasks to this checklist!</div>'
+              : items.map((chk) =>
+                  '<button type="button" data-toggle-slide-chk="' + slide.id + ':' + chk.id + '" class="tactile-btn w-full text-left p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center gap-2 text-xs font-bold">' +
+                  '<span class="w-4 h-4 rounded border border-slate-300 dark:border-slate-700 flex items-center justify-center text-[10px] shrink-0 ' + (chk.done ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white dark:bg-slate-900') + '">' + (chk.done ? '✓' : '') + '</span>' +
+                  '<span class="truncate ' + (chk.done ? 'line-through opacity-60' : '') + '">' + escapeHtml(chk.text) + '</span>' +
+                  '</button>'
+                ).join('')) +
+            '</div>' +
+            '</div>';
+        } else {
+          bodyHtml =
+            '<div class="space-y-2.5">' +
+            '<div class="space-y-1.5">' +
+            '<div class="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">' +
+            '<span>Readiness Gauge</span>' +
+            '<span class="font-mono font-extrabold text-slate-900 dark:text-white">' + slide.progress + '%</span>' +
+            '</div>' +
+            '<div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden p-0.5">' +
+            '<div class="h-full rounded-full bg-gradient-to-r from-[#f59e0b] via-[#10b981] to-[#0284c7] transition-all duration-300" style="width: ' + slide.progress + '%"></div>' +
+            '</div>' +
+            '</div>' +
+            '<div class="flex items-center justify-between gap-2 pt-0.5">' +
+            '<button type="button" data-slide-boost="' + slide.id + '" class="tactile-btn px-3.5 py-1.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold text-xs shadow-2xs">' +
+            '+10% Prep Progress' +
+            '</button>' +
+            '<button type="button" id="btn-stage-open-cal" class="tactile-btn text-xs font-extrabold text-[#0284c7] dark:text-sky-400 hover:underline">' +
+            'Open Time Calendar →' +
+            '</button>' +
+            '</div>' +
+            '</div>';
+        }
+
+        return (
+          '<div id="stage-goal-carousel" class="lg:col-span-5 solaris-pop-card rounded-3xl p-5 bg-white dark:bg-slate-900 border-2 border-[#bae6fd] dark:border-sky-800/70 shadow-2xs flex flex-col justify-between space-y-3">' +
+          '<div class="slide-fade-enter space-y-2.5">' +
+          '<div class="flex items-center justify-between gap-2">' +
+          '<span class="px-2.5 py-0.5 rounded-full ' + badgeColor + ' text-[10px] font-mono font-extrabold uppercase tracking-wider">' +
+          escapeHtml(slide.badge || '🚩 STAGE GOAL') +
+          '</span>' +
+          '<div class="flex items-center gap-2">' +
+          '<span class="font-mono text-[11px] font-bold text-slate-500 dark:text-slate-400">Due ' + escapeHtml(slide.targetDate) + '</span>' +
+          '<button type="button" id="btn-manage-slides" class="tactile-btn px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-100 text-[10px] font-mono font-extrabold text-sky-700 dark:text-sky-300">✎ Edit Slides</button>' +
+          '</div>' +
+          '</div>' +
+          '<h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug">' +
+          escapeHtml(slide.title) +
+          '</h2>' +
+          bodyHtml +
+          '</div>' +
+
+          // In-Game News Carousel Controls (Prev / Dots / Next)
+          '<div class="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800">' +
+          '<button type="button" id="btn-slide-prev" class="tactile-btn w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-sky-100 text-xs font-extrabold flex items-center justify-center">‹</button>' +
+          '<div class="flex items-center gap-1.5">' +
+          slides.map((s, idx) =>
+            '<button type="button" data-slide-dot="' + idx + '" title="' + escapeHtml(s.title) + '" class="h-2 rounded-full transition-all ' +
+            (idx === safeIdx ? 'w-6 bg-[#0284c7]' : 'w-2 bg-slate-300 dark:bg-slate-700 hover:bg-sky-400') +
+            '"></button>'
+          ).join('') +
+          '</div>' +
+          '<button type="button" id="btn-slide-next" class="tactile-btn w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-sky-100 text-xs font-extrabold flex items-center justify-center">›</button>' +
+          '</div>' +
+          '</div>'
+        );
+      }
+
+      // =========================================================================
       // TAB 1: CAMPUS HUB
       // =========================================================================
       function renderCampusHubHtml() {
@@ -1190,7 +1500,7 @@
 
         return (
           '<main class="space-y-4">' +
-          // ROW 1: ABBY REALITY CHECK (LEFT) + STAGE GOAL (RIGHT)
+          // ROW 1: ABBY REALITY CHECK (LEFT) + AUTO-SLIDING STAGE GOAL CAROUSEL (RIGHT)
           '<section class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
           '<div class="lg:col-span-7 solaris-pop-card rounded-3xl p-5 bg-[#fff5f7] dark:bg-[#23141b] border-2 border-[#f9a8d4] dark:border-pink-800/70 shadow-2xs flex items-start gap-4">' +
           '<button type="button" id="btn-pet-abby" title="Click to pat Abby!" class="tactile-btn w-16 h-16 rounded-2xl bg-gradient-to-b from-[#fffbeb] to-[#fef08a] border-2 border-[#facc15] shadow-sm flex items-center justify-center shrink-0 mt-0.5 cursor-pointer relative group">' +
@@ -1217,37 +1527,8 @@
           '</div>' +
           '</div>' +
 
-          // Stage Goal Card
-          '<div class="lg:col-span-5 solaris-pop-card rounded-3xl p-5 bg-white dark:bg-slate-900 border-2 border-[#bae6fd] dark:border-sky-800/70 shadow-2xs flex flex-col justify-between space-y-4">' +
-          '<div class="space-y-2">' +
-          '<div class="flex items-center justify-between gap-2">' +
-          '<span class="px-2.5 py-0.5 rounded-full bg-[#facc15] text-slate-950 text-[10px] font-mono font-extrabold uppercase tracking-wider">' +
-          '🚩 STAGE GOAL' +
-          '</span>' +
-          '<span class="font-mono text-xs font-bold text-slate-500 dark:text-slate-400">Due ' + escapeHtml(state.stageGoal.dueDate) + '</span>' +
-          '</div>' +
-          '<h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">' +
-          escapeHtml(state.stageGoal.title) +
-          '</h2>' +
-          '</div>' +
-          '<div class="space-y-1.5">' +
-          '<div class="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">' +
-          '<span>Readiness Gauge</span>' +
-          '<span class="font-mono font-extrabold text-slate-900 dark:text-white">' + state.stageGoal.progress + '%</span>' +
-          '</div>' +
-          '<div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden p-0.5">' +
-          '<div class="h-full rounded-full bg-gradient-to-r from-[#f59e0b] via-[#10b981] to-[#0284c7] transition-all duration-300" style="width: ' + state.stageGoal.progress + '%"></div>' +
-          '</div>' +
-          '</div>' +
-          '<div class="flex items-center justify-between gap-2 pt-1">' +
-          '<button id="btn-stage-prep-boost" class="tactile-btn px-3.5 py-2 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold text-xs shadow-2xs">' +
-          '+10% Prep Progress' +
-          '</button>' +
-          '<button id="btn-stage-open-cal" class="tactile-btn text-xs font-extrabold text-[#0284c7] dark:text-sky-400 hover:underline">' +
-          'Open Time Calendar →' +
-          '</button>' +
-          '</div>' +
-          '</div>' +
+          // Auto-Sliding In-Game News Style Stage Goal Carousel
+          renderStageGoalCarouselHtml() +
           '</section>' +
 
           // ROW 2: DAILY DESK & AGENDA (LEFT) + SEPARATED PIONEER PODCAST & POMODORO TIMER (RIGHT)
@@ -1528,6 +1809,12 @@
           '</select>' +
           '<input id="inp-ag-time" type="text" placeholder="09:00–11:00" value="09:00–11:00" class="w-28 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono" />' +
           '<input id="inp-ag-title" type="text" placeholder="Add study or rest block..." required class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold" />' +
+          '<select id="inp-ag-fatigue" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono font-bold">' +
+          '<option value="6">⚡ +6% Fatigue</option>' +
+          '<option value="12" selected>⚡ +12% Fatigue</option>' +
+          '<option value="20">⚡ +20% Fatigue</option>' +
+          '<option value="-15">🌿 -15% Rest</option>' +
+          '</select>' +
           '<button type="submit" class="tactile-btn px-3.5 py-1.5 rounded-xl bg-[#0284c7] text-white text-xs font-extrabold">+ Add Block</button>' +
           '</form>' +
           '</div>' +
@@ -1548,7 +1835,7 @@
                       (b) =>
                         '<div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">' +
                         '<div class="min-w-0">' +
-                        '<div class="font-mono text-[10px] text-sky-600 dark:text-sky-400 font-bold">' + escapeHtml(b.time) + '</div>' +
+                        '<div class="font-mono text-[10px] text-sky-600 dark:text-sky-400 font-bold">' + escapeHtml(b.time) + ' · ' + (b.fatigueDelta < 0 ? b.fatigueDelta + '%' : '+' + b.fatigueDelta + '% Fatigue') + '</div>' +
                         '<div class="text-xs font-bold truncate ' + (b.done ? 'line-through opacity-60' : '') + '">' + escapeHtml(b.title) + '</div>' +
                         '</div>' +
                         '<div class="flex items-center gap-1 shrink-0">' +
@@ -1568,46 +1855,134 @@
       }
 
       // =========================================================================
-      // TAB 3: TIME CALENDAR (GOOGLE CALENDAR EMBED + TASK OVERLAY)
+      // TAB 3: NATIVE GOOGLE CALENDAR TIME-BLOCKING REPLICA (NO IFRAME)
       // =========================================================================
       function renderCalendarTabHtml() {
+        const hours = [];
+        for (let h = 4; h <= 23; h++) hours.push(h);
+        const rowHeightPx = 48; // 48px per hour slot
+
+        const now = new Date();
+        const currentHourFloat = now.getHours() + now.getMinutes() / 60;
+        const showRedLine = currentHourFloat >= 4 && currentHourFloat <= 23.9;
+        const redLineTopPx = Math.max(0, (currentHourFloat - 4) * rowHeightPx);
+
+        const visibleDays = state.calendarView === 'day' ? [state.selectedDay] : DAYS;
+
         return (
-          '<section class="solaris-pop-card rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">' +
-          '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<section class="solaris-pop-card rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">' +
+          // Google Calendar Top Toolbar
+          '<div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">' +
+          '<div class="flex items-center gap-2.5">' +
+          '<div class="w-9 h-9 rounded-xl bg-[#0284c7] text-white font-mono font-extrabold text-sm flex items-center justify-center shadow-2xs">' +
+          String(now.getDate()).padStart(2, '0') +
+          '</div>' +
           '<div>' +
-          '<span class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#0284c7] dark:text-sky-400">GOOGLE CALENDAR &amp; DEADLINE SYNC</span>' +
-          '<h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Campus Time Calendar</h2>' +
+          '<h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-tight">Campus Time Calendar</h2>' +
+          '<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Click any hour slot to time-block • Click a block to edit or complete</p>' +
           '</div>' +
+          '</div>' +
+
           '<div class="flex flex-wrap items-center gap-2">' +
-          '<input id="inp-gcal-url" type="text" value="' + escapeHtml(state.gcalEmbedUrl) + '" placeholder="Paste Google Calendar Embed URL or Calendar ID..." class="w-64 sm:w-80 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono" />' +
-          '<button id="btn-save-gcal-url" class="tactile-btn px-3.5 py-1.5 rounded-xl bg-[#0284c7] text-white text-xs font-extrabold">Update Calendar</button>' +
+          '<button type="button" id="btn-cal-new-block" class="tactile-btn px-3.5 py-2 rounded-full bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5">' +
+          '<span>＋</span><span>Create Time Block</span>' +
+          '</button>' +
+          '<div class="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">' +
+          '<button type="button" data-cal-view="day" class="tactile-btn px-3 py-1 rounded-full text-xs font-extrabold ' + (state.calendarView === 'day' ? 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-2xs' : 'text-slate-600 dark:text-slate-300') + '">Day</button>' +
+          '<button type="button" data-cal-view="week" class="tactile-btn px-3 py-1 rounded-full text-xs font-extrabold ' + (state.calendarView === 'week' ? 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-2xs' : 'text-slate-600 dark:text-slate-300') + '">Week</button>' +
+          '</div>' +
+          (state.calendarView === 'day'
+            ? '<div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">' +
+              DAYS.map((d) =>
+                '<button type="button" data-hub-day="' + d + '" class="tactile-btn px-2 py-1 rounded-lg text-[11px] font-extrabold ' + (state.selectedDay === d ? 'bg-[#0284c7] text-white' : 'text-slate-600 dark:text-slate-300') + '">' + d + '</button>'
+              ).join('') +
+              '</div>'
+            : '') +
           '</div>' +
           '</div>' +
-          '<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">' +
-          '<div class="lg:col-span-8 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 min-h-[430px]">' +
-          '<iframe src="' + escapeHtml(state.gcalEmbedUrl) + '" class="w-full h-[430px] border-0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' +
+
+          // Legend Bar
+          '<div class="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">' +
+          Object.entries(GCAL_CATEGORIES).map(([key, meta]) =>
+            '<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full ' + meta.dot + '"></span>' + meta.label + '</span>'
+          ).join('') +
           '</div>' +
-          '<div class="lg:col-span-4 p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">' +
-          '<div class="flex items-center justify-between">' +
-          '<span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Synced Task Deadlines</span>' +
-          '<button id="btn-sync-all-gcal" class="tactile-btn text-[11px] font-extrabold text-[#0284c7] dark:text-sky-400 hover:underline">Sync All →</button>' +
+
+          // Google Calendar Scrollable Grid
+          '<div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">' +
+          '<div class="' + (state.calendarView === 'week' ? 'min-w-[780px]' : 'min-w-full') + '">' +
+          // Day Column Headers
+          '<div class="grid border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/90" style="grid-template-columns: 64px repeat(' + visibleDays.length + ', minmax(0, 1fr));">' +
+          '<div class="p-2.5 font-mono text-[10px] font-extrabold text-slate-400 text-center">GMT+7</div>' +
+          visibleDays.map((day) => {
+            const isSelected = day === state.selectedDay;
+            const dayBlockCount = (state.calendarBlocks || []).filter((b) => b.day === day).length;
+            return (
+              '<div class="p-2.5 text-center border-l border-slate-200 dark:border-slate-800 ' + (isSelected ? 'bg-sky-50/80 dark:bg-sky-950/30' : '') + '">' +
+              '<div class="font-mono text-[10px] font-extrabold uppercase ' + (isSelected ? 'text-[#0284c7] dark:text-sky-400' : 'text-slate-500') + '">' + day + '</div>' +
+              '<div class="text-xs font-extrabold text-slate-800 dark:text-slate-100">' + FULL_DAYS[day] + ' <span class="font-mono text-[10px] text-slate-400">(' + dayBlockCount + ')</span></div>' +
+              '</div>'
+            );
+          }).join('') +
           '</div>' +
-          '<div class="space-y-2">' +
-          state.assignments
-            .map(
-              (a) =>
-                '<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1.5">' +
-                '<div class="flex items-center justify-between text-[10px] font-mono">' +
-                '<span class="font-bold text-amber-600">' + escapeHtml(a.course) + '</span>' +
-                '<span class="text-slate-400">' + escapeHtml(a.dueDate) + '</span>' +
-                '</div>' +
-                '<div class="text-xs font-extrabold">' + escapeHtml(a.title) + '</div>' +
-                '<button data-gcal-one="' + a.id + '" class="tactile-btn px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold">' +
-                (a.gcalSynced ? '✅ Open in Google Calendar' : '📅 Push to Google Calendar') +
-                '</button>' +
-                '</div>'
-            )
-            .join('') +
+
+          // Hourly Time Grid Body
+          '<div class="max-h-[540px] overflow-y-auto relative">' +
+          '<div class="grid relative" style="grid-template-columns: 64px repeat(' + visibleDays.length + ', minmax(0, 1fr)); height: ' + (hours.length * rowHeightPx) + 'px;">' +
+          // Time Axis Gutter
+          '<div class="relative bg-slate-50/60 dark:bg-slate-900/40">' +
+          hours.map((h, idx) =>
+            '<div style="height:' + rowHeightPx + 'px;" class="pr-2 -mt-2 text-right font-mono text-[10px] font-bold text-slate-400 select-none">' +
+            (idx === 0 ? '' : String(h).padStart(2, '0') + ':00') +
+            '</div>'
+          ).join('') +
+          '</div>' +
+
+          // Day Columns with Clickable Hour Cells + Positioned Event Blocks
+          visibleDays.map((day) => {
+            const dayBlocks = (state.calendarBlocks || []).filter((b) => b.day === day);
+            return (
+              '<div class="relative border-l border-slate-200 dark:border-slate-800">' +
+              // Clickable Empty Hour Slots
+              hours.map((h) =>
+                '<div data-cal-slot="' + day + ':' + h + '" style="height:' + rowHeightPx + 'px;" title="Click to add block on ' + FULL_DAYS[day] + ' at ' + String(h).padStart(2, '0') + ':00" class="border-b border-slate-100 dark:border-slate-800/70 hover:bg-sky-50/70 dark:hover:bg-sky-950/30 cursor-pointer transition-colors"></div>'
+              ).join('') +
+
+              // Positioned Event Blocks
+              dayBlocks.map((blk) => {
+                const startH = Math.max(4, Math.min(23, Number(blk.startHour) || 8));
+                const durH = Math.max(0.5, Math.min(24 - startH, Number(blk.durationHours) || 1));
+                const topPx = (startH - 4) * rowHeightPx + 2;
+                const heightPx = Math.max(26, durH * rowHeightPx - 4);
+                const catStyle = GCAL_CATEGORIES[blk.category] || GCAL_CATEGORIES.study;
+                const endLabel = formatHourSlot(startH + durH);
+                const startLabel = formatHourSlot(startH);
+                const fatigueTxt = blk.fatigueDelta < 0 ? blk.fatigueDelta + '%' : '+' + blk.fatigueDelta + '%';
+
+                return (
+                  '<div data-edit-calblock="' + blk.id + '" style="top:' + topPx + 'px; height:' + heightPx + 'px;" class="absolute left-1 right-1 z-10 rounded-xl border-l-4 px-2 py-1 shadow-2xs cursor-pointer overflow-hidden transition-transform hover:scale-[1.01] ' + catStyle.bg + ' ' + (blk.done ? 'opacity-65' : '') + '">' +
+                  '<div class="flex items-center justify-between gap-1 text-[10px] font-mono font-extrabold leading-tight">' +
+                  '<span>' + startLabel + '–' + endLabel + '</span>' +
+                  '<span>⚡' + fatigueTxt + '</span>' +
+                  '</div>' +
+                  '<div class="text-xs font-extrabold truncate leading-snug ' + (blk.done ? 'line-through' : '') + '">' +
+                  (blk.done ? '✓ ' : '') + escapeHtml(blk.title) +
+                  '</div>' +
+                  '</div>'
+                );
+              }).join('') +
+              '</div>'
+            );
+          }).join('') +
+
+          // Live Current-Time Red Indicator Line
+          (showRedLine
+            ? '<div style="top:' + redLineTopPx + 'px;" class="pointer-events-none absolute left-14 right-0 z-20 flex items-center">' +
+              '<span class="w-2.5 h-2.5 rounded-full bg-rose-500 -ml-1.5 shadow-xs"></span>' +
+              '<div class="flex-1 h-[2px] bg-rose-500/85"></div>' +
+              '</div>'
+            : '') +
+          '</div>' +
           '</div>' +
           '</div>' +
           '</div>' +
@@ -1616,49 +1991,149 @@
       }
 
       // =========================================================================
-      // TAB 4: ASSIGNMENTS + GOOGLE CALENDAR TASK SYNC
+      // TAB 4: ASSIGNMENTS (PRIORITY SCALE, TIME ESTIMATION & FATIGUE DRAIN)
       // =========================================================================
       function renderAssignmentsTabHtml() {
+        const priorityRank = { high: 0, medium: 1, low: 2 };
+        let list = [...state.assignments];
+
+        if (assignmentFilter !== 'all') {
+          list = list.filter((a) => a.priority === assignmentFilter);
+        }
+        if (assignmentSortByPriority) {
+          list.sort((a, b) => {
+            if (a.done !== b.done) return a.done ? 1 : -1;
+            return (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1);
+          });
+        }
+
+        const totalPendingMinutes = state.assignments
+          .filter((a) => !a.done)
+          .reduce((acc, a) => acc + (Number(a.estMinutes) || 0), 0);
+        const totalPendingFatigue = state.assignments
+          .filter((a) => !a.done)
+          .reduce((acc, a) => acc + (Number(a.fatigueCost) || 0), 0);
+
+        const priorityBadgeHtml = (p) => {
+          if (p === 'high') {
+            return '<span class="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/50 text-rose-700 dark:text-rose-300 font-mono text-[10px] font-extrabold uppercase">🔥 HIGH</span>';
+          }
+          if (p === 'low') {
+            return '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-extrabold uppercase">🌱 LOW</span>';
+          }
+          return '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/50 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-extrabold uppercase">⚡ MEDIUM</span>';
+        };
+
         return (
           '<section class="solaris-pop-card rounded-3xl p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">' +
           '<div class="flex flex-wrap items-center justify-between gap-3">' +
           '<div>' +
-          '<span class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">COURSEWORK &amp; GOOGLE TASKS SYNC</span>' +
-          '<h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Assignments &amp; Deadlines</h2>' +
+          '<span class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">PRIORITY SCALE • TIME ESTIMATE • FATIGUE COST</span>' +
+          '<h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Assignments &amp; Workload</h2>' +
+          '<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">' +
+          'Pending Workload: <strong class="font-mono text-slate-800 dark:text-slate-200">' + formatDurationMinutes(totalPendingMinutes) + '</strong> • ' +
+          'Estimated Drain: <strong class="font-mono text-amber-600 dark:text-amber-400">+' + totalPendingFatigue + '% Fatigue</strong>' +
+          '</p>' +
           '</div>' +
-          '<button id="btn-sync-all-gcal" class="tactile-btn px-4 py-2 rounded-xl bg-[#0284c7] text-white font-extrabold text-xs shadow-2xs">' +
-          '📅 Sync All Pending to GCal' +
-          '</button>' +
+
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+          ['all', 'high', 'medium', 'low'].map((f) =>
+            '<button type="button" data-as-filter="' + f + '" class="tactile-btn px-3 py-1.5 rounded-full text-xs font-extrabold uppercase ' +
+            (assignmentFilter === f ? 'bg-[#0284c7] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300') +
+            '">' + f + '</button>'
+          ).join('') +
+          '<button type="button" id="btn-as-sort-priority" class="tactile-btn px-3 py-1.5 rounded-full text-xs font-extrabold border ' +
+          (assignmentSortByPriority ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700') +
+          '">⇅ Sort Priority</button>' +
           '</div>' +
-          '<form id="form-add-assignment" class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">' +
-          '<input id="inp-as-title" type="text" required placeholder="Assignment or milestone title..." class="sm:col-span-5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold" />' +
-          '<input id="inp-as-course" type="text" placeholder="Course (e.g. CORE-101)" value="CORE-101" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
-          '<input id="inp-as-date" type="date" value="2026-12-08" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
-          '<button type="submit" class="sm:col-span-2 tactile-btn px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs">+ Add Task</button>' +
+          '</div>' +
+
+          // Add Assignment Form with Priority, Time Estimation & Fatigue Drain
+          '<form id="form-add-assignment" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">' +
+          '<div class="sm:col-span-5">' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Assignment Title *</label>' +
+          '<input id="inp-as-title" type="text" required placeholder="e.g. Chapter 4 Problem Set..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold" />' +
+          '</div>' +
+          '<div class="sm:col-span-3">' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Course / Tag</label>' +
+          '<input id="inp-as-course" type="text" placeholder="CORE-101" value="CORE-101" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
+          '</div>' +
+          '<div class="sm:col-span-4">' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Due Date</label>' +
+          '<input id="inp-as-date" type="date" value="' + new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10) + '" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
+          '</div>' +
+          '</div>' +
+
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">' +
+          '<div class="sm:col-span-3">' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Priority Scale</label>' +
+          '<select id="inp-as-priority" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-extrabold">' +
+          '<option value="high">🔥 High Priority</option>' +
+          '<option value="medium" selected>⚡ Medium Priority</option>' +
+          '<option value="low">🌱 Low Priority</option>' +
+          '</select>' +
+          '</div>' +
+          '<div class="sm:col-span-3">' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Time Estimation</label>' +
+          '<select id="inp-as-est" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono font-bold">' +
+          '<option value="15">⏱️ 15 mins</option>' +
+          '<option value="30">⏱️ 30 mins</option>' +
+          '<option value="45">⏱️ 45 mins</option>' +
+          '<option value="60" selected>⏱️ 1 hour</option>' +
+          '<option value="90">⏱️ 1.5 hours</option>' +
+          '<option value="120">⏱️ 2 hours</option>' +
+          '<option value="180">⏱️ 3 hours</option>' +
+          '<option value="240">⏱️ 4 hours</option>' +
+          '</select>' +
+          '</div>' +
+          '<div class="sm:col-span-3">' +
+          '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Fatigue Cost (%)</label>' +
+          '<select id="inp-as-fatigue" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono font-bold">' +
+          '<option value="6">🔋 Light (+6% Fatigue)</option>' +
+          '<option value="12" selected>🔋 Moderate (+12% Fatigue)</option>' +
+          '<option value="20">🔋 Heavy (+20% Fatigue)</option>' +
+          '<option value="30">🔋 Intense (+30% Fatigue)</option>' +
+          '</select>' +
+          '</div>' +
+          '<div class="sm:col-span-3">' +
+          '<button type="submit" class="tactile-btn w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-2xs">+ Add Assignment</button>' +
+          '</div>' +
+          '</div>' +
           '</form>' +
+
+          // Assignment List
           '<div class="space-y-2.5">' +
-          state.assignments
-            .map(
-              (a) =>
-                '<div class="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">' +
-                '<div class="flex items-center gap-3 min-w-0">' +
-                '<button data-toggle-as="' + a.id + '" class="tactile-btn w-6 h-6 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-xs font-extrabold ' +
-                (a.done ? 'text-emerald-600' : 'text-slate-400') +
-                '">✓</button>' +
-                '<div class="min-w-0">' +
-                '<div class="text-sm font-extrabold ' + (a.done ? 'line-through opacity-60' : '') + '">' + escapeHtml(a.title) + '</div>' +
-                '<div class="text-[11px] font-mono text-slate-500">' + escapeHtml(a.course) + ' • Due ' + escapeHtml(a.dueDate) + '</div>' +
-                '</div>' +
-                '</div>' +
-                '<div class="flex items-center gap-2">' +
-                '<button data-gcal-one="' + a.id + '" class="tactile-btn px-3 py-1.5 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 text-xs font-extrabold">' +
-                (a.gcalSynced ? '✅ Synced GCal' : '📅 Sync GCal') +
-                '</button>' +
-                '<button data-del-as="' + a.id + '" class="tactile-btn px-2.5 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-extrabold">✕</button>' +
-                '</div>' +
-                '</div>'
-            )
-            .join('') +
+          (list.length === 0
+            ? '<div class="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500">No assignments match this filter.</div>'
+            : list
+                .map(
+                  (a) =>
+                    '<div class="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 ' + (a.done ? 'opacity-70' : '') + '">' +
+                    '<div class="flex items-start gap-3 min-w-0 flex-1">' +
+                    '<button data-toggle-as="' + a.id + '" title="Complete assignment (+' + a.fatigueCost + '% Fatigue)" class="tactile-btn mt-0.5 w-6 h-6 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-xs font-extrabold shrink-0 ' +
+                    (a.done ? 'text-emerald-600 border-emerald-500' : 'text-slate-400') +
+                    '">✓</button>' +
+                    '<div class="min-w-0 space-y-1">' +
+                    '<div class="flex flex-wrap items-center gap-1.5">' +
+                    priorityBadgeHtml(a.priority) +
+                    '<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-[10px] font-extrabold">⏱️ ' + formatDurationMinutes(a.estMinutes) + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-extrabold">⚡ +' + a.fatigueCost + '% Fatigue</span>' +
+                    '<span class="font-mono text-[10px] font-bold text-slate-400">' + escapeHtml(a.course) + ' • Due ' + escapeHtml(a.dueDate) + '</span>' +
+                    '</div>' +
+                    '<div class="text-sm font-extrabold text-slate-900 dark:text-white ' + (a.done ? 'line-through' : '') + '">' + escapeHtml(a.title) + '</div>' +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    '<button data-block-as-cal="' + a.id + '" class="tactile-btn px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-extrabold">' +
+                    '📅 Block on Calendar' +
+                    '</button>' +
+                    '<button data-edit-as="' + a.id + '" class="tactile-btn px-2.5 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">✎</button>' +
+                    '<button data-del-as="' + a.id + '" class="tactile-btn px-2.5 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-extrabold">✕</button>' +
+                    '</div>' +
+                    '</div>'
+                )
+                .join('')) +
           '</div>' +
           '</section>'
         );
@@ -1724,11 +2199,214 @@
       }
 
       // =========================================================================
-      // MODALS: CUSTOMIZABLE STUDENT ID PROFILE (+PFP), KONBINI MART, TARGETS & SYNC
+      // MODALS: STAGE SLIDES MANAGER, CALENDAR BLOCK EDITOR, ASSIGNMENT EDITOR,
+      // CUSTOMIZABLE STUDENT ID PROFILE (+PFP), KONBINI MART, TARGETS & SYNC
       // =========================================================================
       function renderModalOverlayHtml() {
         if (!activeModal) return '';
 
+        // 1. STAGE GOAL SLIDES & COUNTDOWN MANAGER MODAL
+        if (activeModal === 'slides') {
+          const slides = state.goalSlides || [];
+          return (
+            '<div class="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">' +
+            '<div class="solaris-pop-card w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border-2 border-sky-300 p-6 shadow-2xl space-y-4">' +
+            '<div class="flex items-center justify-between">' +
+            '<div>' +
+            '<h3 class="text-base font-extrabold">🎞️ Stage Goal &amp; Countdown Carousel Slides</h3>' +
+            '<p class="text-xs text-slate-500">Add countdowns, readiness gauges, or action checklists that auto-rotate on your Campus Hub.</p>' +
+            '</div>' +
+            '<button data-close-modal="1" class="tactile-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>' +
+            '</div>' +
+
+            '<div class="space-y-3">' +
+            slides.map((s, idx) =>
+              '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">' +
+              '<div class="flex items-center justify-between gap-2">' +
+              '<span class="font-mono text-[11px] font-extrabold text-[#0284c7] dark:text-sky-400">SLIDE #' + (idx + 1) + '</span>' +
+              (slides.length > 1
+                ? '<button type="button" data-del-slide="' + s.id + '" class="tactile-btn text-[11px] font-extrabold text-rose-500 hover:underline">Delete Slide</button>'
+                : '') +
+              '</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2">' +
+              '<div class="sm:col-span-4">' +
+              '<label class="block text-[10px] font-mono font-bold uppercase text-slate-400 mb-1">Slide Mode</label>' +
+              '<select data-slide-field="' + s.id + ':type" class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold">' +
+              '<option value="countdown"' + (s.type === 'countdown' ? ' selected' : '') + '>⏳ Live Countdown</option>' +
+              '<option value="progress"' + (s.type === 'progress' ? ' selected' : '') + '>🚩 Progress Gauge</option>' +
+              '<option value="checklist"' + (s.type === 'checklist' ? ' selected' : '') + '>📋 Action Checklist</option>' +
+              '</select>' +
+              '</div>' +
+              '<div class="sm:col-span-4">' +
+              '<label class="block text-[10px] font-mono font-bold uppercase text-slate-400 mb-1">Badge Label</label>' +
+              '<input data-slide-field="' + s.id + ':badge" type="text" value="' + escapeHtml(s.badge) + '" class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono font-bold" />' +
+              '</div>' +
+              '<div class="sm:col-span-4">' +
+              '<label class="block text-[10px] font-mono font-bold uppercase text-slate-400 mb-1">Target Date</label>' +
+              '<input data-slide-field="' + s.id + ':targetDate" type="date" value="' + escapeHtml(s.targetDate) + '" class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono" />' +
+              '</div>' +
+              '<div class="sm:col-span-8">' +
+              '<label class="block text-[10px] font-mono font-bold uppercase text-slate-400 mb-1">Slide Headline</label>' +
+              '<input data-slide-field="' + s.id + ':title" type="text" value="' + escapeHtml(s.title) + '" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-extrabold" />' +
+              '</div>' +
+              '<div class="sm:col-span-4">' +
+              '<label class="block text-[10px] font-mono font-bold uppercase text-slate-400 mb-1">Progress (%)</label>' +
+              '<input data-slide-field="' + s.id + ':progress" type="number" min="0" max="100" value="' + s.progress + '" class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono font-bold" />' +
+              '</div>' +
+              '<div class="sm:col-span-12">' +
+              '<label class="block text-[10px] font-mono font-bold uppercase text-slate-400 mb-1">Checklist Items (one per line)</label>' +
+              '<textarea data-slide-checklist="' + s.id + '" rows="2" placeholder="Enter tasks or milestones, one per line..." class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">' +
+              escapeHtml((s.checklist || []).map((c) => c.text).join('\n')) +
+              '</textarea>' +
+              '</div>' +
+              '</div>' +
+              '</div>'
+            ).join('') +
+            '</div>' +
+
+            '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
+            '<button type="button" id="btn-add-new-slide" class="tactile-btn px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs">+ Add New Slide</button>' +
+            '<button type="button" id="btn-save-slides" class="tactile-btn px-5 py-2 rounded-xl bg-[#0284c7] text-white font-extrabold text-xs">Save Carousel Slides</button>' +
+            '</div>' +
+            '</div>' +
+            '</div>'
+          );
+        }
+
+        // 2. CALENDAR TIME BLOCK MODAL (CREATE OR EDIT)
+        if (activeModal === 'calblock') {
+          const blk = editingCalBlock || {
+            day: state.selectedDay,
+            startHour: 9,
+            durationHours: 1.5,
+            title: '',
+            category: 'study',
+            fatigueDelta: 12,
+            done: false
+          };
+          return (
+            '<div class="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">' +
+            '<div class="solaris-pop-card w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-sky-300 p-6 shadow-2xl space-y-4">' +
+            '<div class="flex items-center justify-between">' +
+            '<h3 class="text-base font-extrabold">📅 ' + (blk.id ? 'Edit Calendar Time Block' : 'New Calendar Time Block') + '</h3>' +
+            '<button data-close-modal="1" class="tactile-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>' +
+            '</div>' +
+            '<form id="form-cal-block" class="space-y-3">' +
+            '<div>' +
+            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Block Title *</label>' +
+            '<input id="cb-title" type="text" required value="' + escapeHtml(blk.title) + '" placeholder="e.g. Deep Focus Study Session" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />' +
+            '</div>' +
+            '<div class="grid grid-cols-3 gap-2">' +
+            '<div>' +
+            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Day</label>' +
+            '<select id="cb-day" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">' +
+            DAYS.map((d) => '<option value="' + d + '"' + (d === blk.day ? ' selected' : '') + '>' + d + '</option>').join('') +
+            '</select>' +
+            '</div>' +
+            '<div>' +
+            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Start Hour</label>' +
+            '<select id="cb-start" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono font-bold">' +
+            Array.from({ length: 20 }, (_, i) => i + 4).map((h) =>
+              '<option value="' + h + '"' + (Math.floor(blk.startHour) === h ? ' selected' : '') + '>' + String(h).padStart(2, '0') + ':00</option>'
+            ).join('') +
+            '</select>' +
+            '</div>' +
+            '<div>' +
+            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Duration</label>' +
+            '<select id="cb-dur" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono font-bold">' +
+            [0.5, 1, 1.5, 2, 2.5, 3, 4].map((dur) =>
+              '<option value="' + dur + '"' + (Number(blk.durationHours) === dur ? ' selected' : '') + '>' + dur + 'h</option>'
+            ).join('') +
+            '</select>' +
+            '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+            '<div>' +
+            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Color Category</label>' +
+            '<select id="cb-cat" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">' +
+            Object.entries(GCAL_CATEGORIES).map(([k, meta]) =>
+              '<option value="' + k + '"' + (blk.category === k ? ' selected' : '') + '>' + meta.label + '</option>'
+            ).join('') +
+            '</select>' +
+            '</div>' +
+            '<div>' +
+            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Fatigue Impact</label>' +
+            '<select id="cb-fatigue" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono font-bold">' +
+            '<option value="6"' + (blk.fatigueDelta === 6 ? ' selected' : '') + '>⚡ +6% Light</option>' +
+            '<option value="12"' + (blk.fatigueDelta === 12 ? ' selected' : '') + '>⚡ +12% Moderate</option>' +
+            '<option value="20"' + (blk.fatigueDelta === 20 ? ' selected' : '') + '>⚡ +20% Heavy</option>' +
+            '<option value="-15"' + (blk.fatigueDelta === -15 ? ' selected' : '') + '>🌿 -15% Rest</option>' +
+            '</select>' +
+            '</div>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 pt-2">' +
+            (blk.id
+              ? '<div class="flex items-center gap-1.5">' +
+                '<button type="button" id="btn-toggle-calblock-done" class="tactile-btn px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-extrabold text-xs">' + (blk.done ? '↺ Reopen' : '✓ Complete Block') + '</button>' +
+                '<button type="button" id="btn-del-calblock" class="tactile-btn px-3 py-2 rounded-xl bg-rose-500/15 text-rose-600 font-extrabold text-xs">Delete</button>' +
+                '</div>'
+              : '<span></span>') +
+            '<button type="submit" class="tactile-btn px-4 py-2 rounded-xl bg-[#0284c7] text-white font-extrabold text-xs">Save Block</button>' +
+            '</div>' +
+            '</form>' +
+            '</div>' +
+            '</div>'
+          );
+        }
+
+        // 3. EDIT ASSIGNMENT MODAL
+        if (activeModal === 'editas' && editingAssignmentId) {
+          const asItem = state.assignments.find((a) => a.id === editingAssignmentId);
+          if (asItem) {
+            return (
+              '<div class="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">' +
+              '<div class="solaris-pop-card w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-300 p-6 shadow-2xl space-y-4">' +
+              '<div class="flex items-center justify-between">' +
+              '<h3 class="text-base font-extrabold">📝 Edit Assignment Details</h3>' +
+              '<button data-close-modal="1" class="tactile-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>' +
+              '</div>' +
+              '<form id="form-edit-assignment" class="space-y-3">' +
+              '<div>' +
+              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Title</label>' +
+              '<input id="edit-as-title" type="text" required value="' + escapeHtml(asItem.title) + '" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />' +
+              '</div>' +
+              '<div class="grid grid-cols-2 gap-2">' +
+              '<div>' +
+              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Course</label>' +
+              '<input id="edit-as-course" type="text" value="' + escapeHtml(asItem.course) + '" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono" />' +
+              '</div>' +
+              '<div>' +
+              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Due Date</label>' +
+              '<input id="edit-as-date" type="date" value="' + escapeHtml(asItem.dueDate) + '" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono" />' +
+              '</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-3 gap-2">' +
+              '<div>' +
+              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Priority</label>' +
+              '<select id="edit-as-priority" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">' +
+              '<option value="high"' + (asItem.priority === 'high' ? ' selected' : '') + '>🔥 High</option>' +
+              '<option value="medium"' + (asItem.priority === 'medium' ? ' selected' : '') + '>⚡ Medium</option>' +
+              '<option value="low"' + (asItem.priority === 'low' ? ' selected' : '') + '>🌱 Low</option>' +
+              '</select>' +
+              '</div>' +
+              '<div>' +
+              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Est. Mins</label>' +
+              '<input id="edit-as-est" type="number" min="5" step="5" value="' + asItem.estMinutes + '" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono font-bold" />' +
+              '</div>' +
+              '<div>' +
+              '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Fatigue %</label>' +
+              '<input id="edit-as-fatigue" type="number" min="0" max="100" value="' + asItem.fatigueCost + '" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono font-bold" />' +
+              '</div>' +
+              '</div>' +
+              '<button type="submit" class="tactile-btn w-full py-2.5 rounded-xl bg-[#0284c7] text-white font-extrabold text-xs">Save Assignment</button>' +
+              '</form>' +
+              '</div>' +
+              '</div>'
+            );
+          }
+        }
+
+        // 4. CUSTOMIZABLE STUDENT ID PROFILE (+PFP)
         if (activeModal === 'profile') {
           const previewPfp = draftPfpUrl !== null ? draftPfpUrl : (state.profile.pfpUrl || '');
           return (
@@ -1817,6 +2495,7 @@
           );
         }
 
+        // 5. KONBINI MART STORE
         if (activeModal === 'store') {
           const cats = ['All', 'Drinks & Snacks', 'Rest & Recovery', 'Focus & Boosters', 'Campus & Cosy'];
           const filtered = storeFilter === 'All' ? KONBINI_ITEMS : KONBINI_ITEMS.filter((i) => i.cat === storeFilter);
@@ -1864,23 +2543,16 @@
           );
         }
 
+        // 6. PARAMETER TARGETS MODAL
         if (activeModal === 'targets') {
           return (
             '<div class="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">' +
             '<div class="solaris-pop-card w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-sky-300 p-6 shadow-2xl space-y-4">' +
             '<div class="flex items-center justify-between">' +
-            '<h3 class="text-base font-extrabold">📊 Edit Parameter Targets &amp; Stage Goal</h3>' +
+            '<h3 class="text-base font-extrabold">📊 Edit Parameter Targets</h3>' +
             '<button data-close-modal="1" class="tactile-btn px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>' +
             '</div>' +
             '<div class="space-y-2.5">' +
-            '<div>' +
-            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Stage Goal Title</label>' +
-            '<input id="inp-stage-title" type="text" value="' + escapeHtml(state.stageGoal.title) + '" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />' +
-            '</div>' +
-            '<div>' +
-            '<label class="block text-[10px] font-mono font-extrabold uppercase text-slate-500 mb-1">Stage Goal Due Date</label>' +
-            '<input id="inp-stage-date" type="date" value="' + escapeHtml(state.stageGoal.dueDate) + '" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono" />' +
-            '</div>' +
             Object.entries(state.params)
               .map(
                 ([k, item]) =>
@@ -1897,7 +2569,7 @@
           );
         }
 
-        // Account & Cloud Sync Modal
+        // 7. ACCOUNT & CLOUD SYNC MODAL
         return (
           '<div class="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">' +
           '<div class="solaris-pop-card w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border-2 border-sky-300 p-6 shadow-2xl space-y-4">' +
@@ -1985,6 +2657,131 @@
       // EVENT BINDINGS
       // =========================================================================
       function bindEvents() {
+        // Pause Stage Goal Carousel on Hover
+        const carouselEl = document.getElementById('stage-goal-carousel');
+        if (carouselEl) {
+          carouselEl.onmouseenter = () => { carouselPaused = true; };
+          carouselEl.onmouseleave = () => { carouselPaused = false; };
+        }
+
+        // Stage Goal Carousel Controls
+        const btnSlidePrev = document.getElementById('btn-slide-prev');
+        if (btnSlidePrev) {
+          btnSlidePrev.onclick = () => {
+            const len = Math.max(1, (state.goalSlides || []).length);
+            state.activeSlideIndex = (state.activeSlideIndex - 1 + len) % len;
+            render();
+          };
+        }
+        const btnSlideNext = document.getElementById('btn-slide-next');
+        if (btnSlideNext) {
+          btnSlideNext.onclick = () => {
+            const len = Math.max(1, (state.goalSlides || []).length);
+            state.activeSlideIndex = (state.activeSlideIndex + 1) % len;
+            render();
+          };
+        }
+        document.querySelectorAll('[data-slide-dot]').forEach((dot) => {
+          dot.onclick = () => {
+            state.activeSlideIndex = Number(dot.getAttribute('data-slide-dot')) || 0;
+            render();
+          };
+        });
+        document.querySelectorAll('[data-slide-boost]').forEach((btn) => {
+          btn.onclick = (ev) => {
+            const sid = btn.getAttribute('data-slide-boost');
+            const s = (state.goalSlides || []).find((x) => x.id === sid);
+            if (!s) return;
+            s.progress = Math.min(100, (Number(s.progress) || 0) + 10);
+            state.params.Knowledge.value += 4;
+            adjustFatigue(4);
+            setTemporaryAbbyMood('happy', 2200);
+            persistState(true);
+            showToast('Progress +10%, Knowledge +4, Fatigue +4%', '🚩', ev);
+            render();
+          };
+        });
+        document.querySelectorAll('[data-toggle-slide-chk]').forEach((btn) => {
+          btn.onclick = (ev) => {
+            const [sid, cid] = btn.getAttribute('data-toggle-slide-chk').split(':');
+            const s = (state.goalSlides || []).find((x) => x.id === sid);
+            if (!s || !Array.isArray(s.checklist)) return;
+            const chk = s.checklist.find((c) => c.id === cid);
+            if (!chk) return;
+            chk.done = !chk.done;
+            if (chk.done) {
+              state.coins += 40;
+              adjustFatigue(3);
+              showToast('Milestone checked! +40 Coins', '✅', ev);
+            }
+            persistState(true);
+            render();
+          };
+        });
+        const btnManageSlides = document.getElementById('btn-manage-slides');
+        if (btnManageSlides) {
+          btnManageSlides.onclick = () => { activeModal = 'slides'; render(); };
+        }
+
+        // Slide Manager Modal Events
+        const btnAddSlide = document.getElementById('btn-add-new-slide');
+        if (btnAddSlide) {
+          btnAddSlide.onclick = () => {
+            state.goalSlides.push({
+              id: 'slide-' + Date.now(),
+              type: 'countdown',
+              badge: '⏳ COUNTDOWN',
+              title: 'New Target Countdown',
+              startDate: new Date().toISOString().slice(0, 10),
+              targetDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+              targetTime: '23:59',
+              progress: 10,
+              checklist: []
+            });
+            state.activeSlideIndex = state.goalSlides.length - 1;
+            render();
+          };
+        }
+        document.querySelectorAll('[data-del-slide]').forEach((btn) => {
+          btn.onclick = () => {
+            const sid = btn.getAttribute('data-del-slide');
+            state.goalSlides = state.goalSlides.filter((s) => s.id !== sid);
+            state.activeSlideIndex = 0;
+            render();
+          };
+        });
+        const btnSaveSlides = document.getElementById('btn-save-slides');
+        if (btnSaveSlides) {
+          btnSaveSlides.onclick = (ev) => {
+            document.querySelectorAll('[data-slide-field]').forEach((el) => {
+              const [sid, field] = el.getAttribute('data-slide-field').split(':');
+              const slide = state.goalSlides.find((s) => s.id === sid);
+              if (!slide) return;
+              if (field === 'progress') {
+                slide.progress = Math.max(0, Math.min(100, Number(el.value) || 0));
+              } else {
+                slide[field] = el.value.trim();
+              }
+            });
+            document.querySelectorAll('[data-slide-checklist]').forEach((ta) => {
+              const sid = ta.getAttribute('data-slide-checklist');
+              const slide = state.goalSlides.find((s) => s.id === sid);
+              if (!slide) return;
+              const existingMap = new Map((slide.checklist || []).map((c) => [c.text, c.done]));
+              const lines = ta.value.split('\n').map((l) => l.trim()).filter(Boolean);
+              slide.checklist = lines.map((text, idx) => ({
+                id: 'sc-' + sid + '-' + idx,
+                text,
+                done: existingMap.get(text) || false
+              }));
+            });
+            activeModal = null;
+            persistState(true);
+            showToast('Stage Goal Carousel updated!', '🎞️', ev);
+            render();
+          };
+        }
+
         // New Student Onboarding Modal Events
         const onboardPfpFile = document.getElementById('onboard-pfp-file');
         if (onboardPfpFile) {
@@ -2054,7 +2851,7 @@
         const btnFatigue = document.getElementById('btn-fatigue-pill');
         if (btnFatigue) {
           btnFatigue.onclick = (ev) => {
-            state.fatigue = Math.max(0, state.fatigue - 5);
+            adjustFatigue(-5);
             persistState(true);
             showToast('Quick breather! Fatigue -5%', '🌿', ev);
             render();
@@ -2107,19 +2904,6 @@
         const btnAbbyStore = document.getElementById('btn-abby-open-store');
         if (btnAbbyStore) btnAbbyStore.onclick = () => { activeModal = 'store'; render(); };
 
-        // Stage Goal Card Controls
-        const btnPrepBoost = document.getElementById('btn-stage-prep-boost');
-        if (btnPrepBoost) {
-          btnPrepBoost.onclick = (ev) => {
-            state.stageGoal.progress = Math.min(100, state.stageGoal.progress + 10);
-            state.params.Knowledge.value += 4;
-            setTemporaryAbbyMood('happy', 2200);
-            persistState(true);
-            showToast('Stage Goal +10% & Knowledge +4!', '🚩', ev);
-            render();
-          };
-        }
-
         const btnStageCal = document.getElementById('btn-stage-open-cal');
         if (btnStageCal) btnStageCal.onclick = () => { state.activeTab = 'calendar'; render(); };
 
@@ -2134,7 +2918,7 @@
         });
 
         const btnEditCal = document.getElementById('btn-agenda-edit-cal');
-        if (btnEditCal) btnEditCal.onclick = () => { state.activeTab = 'binder'; render(); };
+        if (btnEditCal) btnEditCal.onclick = () => { state.activeTab = 'calendar'; render(); };
 
         document.querySelectorAll('[data-toggle-agenda]').forEach((btn) => {
           btn.onclick = (ev) => {
@@ -2143,11 +2927,14 @@
             if (!item) return;
             item.done = !item.done;
             if (item.done) {
-              state.fatigue = Math.max(0, Math.min(100, state.fatigue + item.fatigueDelta));
+              adjustFatigue(item.fatigueDelta);
               state.coins += 80;
               state.params.Thinking.value += 2;
               setTemporaryAbbyMood('happy', 2200);
-              showToast('Block cleared! +80 Coins', '✅', ev);
+              const fTxt = item.fatigueDelta < 0 ? 'Fatigue ' + item.fatigueDelta + '%' : 'Fatigue +' + item.fatigueDelta + '%';
+              showToast('Block cleared! +80 Coins · ' + fTxt, '✅', ev);
+            } else {
+              adjustFatigue(-item.fatigueDelta);
             }
             persistState(true);
             render();
@@ -2264,7 +3051,13 @@
 
         // Modal Close Buttons
         document.querySelectorAll('[data-close-modal]').forEach((btn) => {
-          btn.onclick = () => { activeModal = null; draftPfpUrl = null; render(); };
+          btn.onclick = () => {
+            activeModal = null;
+            draftPfpUrl = null;
+            editingCalBlock = null;
+            editingAssignmentId = null;
+            render();
+          };
         });
 
         // Save Customizable Student ID Profile + PFP
@@ -2335,7 +3128,7 @@
               return;
             }
             state.coins -= item.price;
-            state.fatigue = Math.max(0, Math.min(100, state.fatigue + item.fatigueDelta));
+            adjustFatigue(item.fatigueDelta);
             if (item.statKey && state.params[item.statKey]) {
               state.params[item.statKey].value += item.statDelta;
             }
@@ -2350,8 +3143,6 @@
         const btnSaveTargets = document.getElementById('btn-save-targets');
         if (btnSaveTargets) {
           btnSaveTargets.onclick = (ev) => {
-            state.stageGoal.title = (document.getElementById('inp-stage-title')?.value || state.stageGoal.title).trim();
-            state.stageGoal.dueDate = document.getElementById('inp-stage-date')?.value || state.stageGoal.dueDate;
             document.querySelectorAll('[data-target-key]').forEach((inp) => {
               const k = inp.getAttribute('data-target-key');
               const val = Math.max(10, Number(inp.value) || 100);
@@ -2392,17 +3183,18 @@
             const day = document.getElementById('inp-ag-day').value;
             const time = document.getElementById('inp-ag-time').value.trim() || '09:00–10:00';
             const title = document.getElementById('inp-ag-title').value.trim();
+            const fatigueDelta = Number(document.getElementById('inp-ag-fatigue')?.value) || 10;
             if (!title) return;
             state.agenda.push({
               id: 'ag-' + Date.now(),
               day,
               time,
-              category: 'STUDY BLOCK',
+              category: fatigueDelta < 0 ? 'REST BLOCK' : 'STUDY BLOCK',
               title,
-              fatigueDelta: 10,
+              fatigueDelta,
               done: false,
               locked: false,
-              color: 'sky'
+              color: fatigueDelta < 0 ? 'rose' : 'sky'
             });
             persistState(true);
             showToast('Added block to ' + FULL_DAYS[day], '📓', ev);
@@ -2419,75 +3211,166 @@
           };
         });
 
-        // Google Calendar Embed & Task Sync
-        const btnSaveGcal = document.getElementById('btn-save-gcal-url');
-        if (btnSaveGcal) {
-          btnSaveGcal.onclick = (ev) => {
-            let raw = (document.getElementById('inp-gcal-url')?.value || '').trim();
-            if (raw && !raw.startsWith('http')) {
-              raw = 'https://calendar.google.com/calendar/embed?src=' + encodeURIComponent(raw) + '&ctz=UTC';
-            }
-            if (raw) {
-              state.gcalEmbedUrl = raw;
-              persistState(true);
-              showToast('Google Calendar embed updated!', '📅', ev);
-              render();
-            }
-          };
-        }
-
-        document.querySelectorAll('[data-gcal-one]').forEach((btn) => {
-          btn.onclick = (ev) => {
-            const id = btn.getAttribute('data-gcal-one');
-            const task = state.assignments.find((a) => a.id === id);
-            if (!task) return;
-            task.gcalSynced = true;
-            persistState(true);
-            const dateCompact = (task.dueDate || '2026-12-08').replace(/-/g, '');
-            const url =
-              'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' +
-              encodeURIComponent('[' + task.course + '] ' + task.title) +
-              '&dates=' + dateCompact + '/' + dateCompact +
-              '&details=' + encodeURIComponent('Synced from Second Solaris School Planner');
-            window.open(url, '_blank', 'noopener');
-            showToast('Opened Google Calendar event template!', '📅', ev);
+        // Native Google Calendar Replica Events
+        document.querySelectorAll('[data-cal-view]').forEach((btn) => {
+          btn.onclick = () => {
+            state.calendarView = btn.getAttribute('data-cal-view');
+            persistState(false);
             render();
           };
         });
 
-        const btnSyncAllGcal = document.getElementById('btn-sync-all-gcal');
-        if (btnSyncAllGcal) {
-          btnSyncAllGcal.onclick = (ev) => {
-            state.assignments.forEach((a) => {
-              if (!a.done) a.gcalSynced = true;
-            });
-            persistState(true);
-            showToast('All pending assignments marked synced with GCal!', '✅', ev);
+        const btnCalNewBlock = document.getElementById('btn-cal-new-block');
+        if (btnCalNewBlock) {
+          btnCalNewBlock.onclick = () => {
+            editingCalBlock = {
+              day: state.selectedDay,
+              startHour: 9,
+              durationHours: 1.5,
+              title: '',
+              category: 'study',
+              fatigueDelta: 12,
+              done: false
+            };
+            activeModal = 'calblock';
             render();
           };
         }
 
-        // Assignments Add/Toggle/Delete
+        document.querySelectorAll('[data-cal-slot]').forEach((cell) => {
+          cell.onclick = () => {
+            const [day, hourStr] = cell.getAttribute('data-cal-slot').split(':');
+            editingCalBlock = {
+              day,
+              startHour: Number(hourStr) || 9,
+              durationHours: 1,
+              title: '',
+              category: 'study',
+              fatigueDelta: 12,
+              done: false
+            };
+            activeModal = 'calblock';
+            render();
+          };
+        });
+
+        document.querySelectorAll('[data-edit-calblock]').forEach((blkEl) => {
+          blkEl.onclick = (ev) => {
+            ev.stopPropagation();
+            const id = blkEl.getAttribute('data-edit-calblock');
+            const found = (state.calendarBlocks || []).find((b) => b.id === id);
+            if (!found) return;
+            editingCalBlock = { ...found };
+            activeModal = 'calblock';
+            render();
+          };
+        });
+
+        const formCalBlock = document.getElementById('form-cal-block');
+        if (formCalBlock) {
+          formCalBlock.onsubmit = (ev) => {
+            ev.preventDefault();
+            const title = (document.getElementById('cb-title')?.value || '').trim();
+            if (!title) return;
+            const payload = {
+              id: editingCalBlock && editingCalBlock.id ? editingCalBlock.id : 'cb-' + Date.now(),
+              day: document.getElementById('cb-day').value,
+              startHour: Number(document.getElementById('cb-start').value) || 9,
+              durationHours: Number(document.getElementById('cb-dur').value) || 1,
+              title,
+              category: document.getElementById('cb-cat').value,
+              fatigueDelta: Number(document.getElementById('cb-fatigue').value) || 12,
+              done: editingCalBlock ? Boolean(editingCalBlock.done) : false
+            };
+            if (!Array.isArray(state.calendarBlocks)) state.calendarBlocks = [];
+            const idx = state.calendarBlocks.findIndex((b) => b.id === payload.id);
+            if (idx >= 0) {
+              state.calendarBlocks[idx] = payload;
+            } else {
+              state.calendarBlocks.push(payload);
+            }
+            editingCalBlock = null;
+            activeModal = null;
+            persistState(true);
+            showToast('Time block saved to Calendar!', '📅', ev);
+            render();
+          };
+        }
+
+        const btnToggleCalDone = document.getElementById('btn-toggle-calblock-done');
+        if (btnToggleCalDone && editingCalBlock && editingCalBlock.id) {
+          btnToggleCalDone.onclick = (ev) => {
+            const blk = state.calendarBlocks.find((b) => b.id === editingCalBlock.id);
+            if (!blk) return;
+            blk.done = !blk.done;
+            if (blk.done) {
+              adjustFatigue(blk.fatigueDelta);
+              state.coins += 90;
+              state.params.Knowledge.value += 3;
+              setTemporaryAbbyMood('happy', 2200);
+              showToast('Calendar block done! +90 Coins · Fatigue ' + (blk.fatigueDelta >= 0 ? '+' + blk.fatigueDelta : blk.fatigueDelta) + '%', '✅', ev);
+            } else {
+              adjustFatigue(-blk.fatigueDelta);
+            }
+            editingCalBlock = null;
+            activeModal = null;
+            persistState(true);
+            render();
+          };
+        }
+
+        const btnDelCalBlock = document.getElementById('btn-del-calblock');
+        if (btnDelCalBlock && editingCalBlock && editingCalBlock.id) {
+          btnDelCalBlock.onclick = () => {
+            state.calendarBlocks = state.calendarBlocks.filter((b) => b.id !== editingCalBlock.id);
+            editingCalBlock = null;
+            activeModal = null;
+            persistState(true);
+            showToast('Time block removed.', '🗑️');
+            render();
+          };
+        }
+
+        // Assignments Filter, Sort, Add, Toggle (with Fatigue), Edit & Block on Calendar
+        document.querySelectorAll('[data-as-filter]').forEach((btn) => {
+          btn.onclick = () => {
+            assignmentFilter = btn.getAttribute('data-as-filter');
+            render();
+          };
+        });
+
+        const btnSortPriority = document.getElementById('btn-as-sort-priority');
+        if (btnSortPriority) {
+          btnSortPriority.onclick = () => {
+            assignmentSortByPriority = !assignmentSortByPriority;
+            render();
+          };
+        }
+
         const formAddAs = document.getElementById('form-add-assignment');
         if (formAddAs) {
           formAddAs.onsubmit = (ev) => {
             ev.preventDefault();
             const title = document.getElementById('inp-as-title').value.trim();
-            const course = document.getElementById('inp-as-course').value.trim() || 'Course';
-            const dueDate = document.getElementById('inp-as-date').value || '2026-12-08';
+            const course = document.getElementById('inp-as-course').value.trim() || 'CORE-101';
+            const dueDate = document.getElementById('inp-as-date').value || new Date().toISOString().slice(0, 10);
+            const priority = document.getElementById('inp-as-priority')?.value || 'medium';
+            const estMinutes = Math.max(5, Number(document.getElementById('inp-as-est')?.value) || 60);
+            const fatigueCost = Math.max(0, Number(document.getElementById('inp-as-fatigue')?.value) || 12);
             if (!title) return;
             state.assignments.unshift({
               id: 'as-' + Date.now(),
               title,
               course,
               dueDate,
-              dueTime: '23:59',
-              priority: 'High',
+              priority,
+              estMinutes,
+              fatigueCost,
               done: false,
               gcalSynced: false
             });
             persistState(true);
-            showToast('Assignment added!', '📝', ev);
+            showToast('Assignment added (' + formatDurationMinutes(estMinutes) + ' · +' + fatigueCost + '% Fatigue)', '📝', ev);
             render();
           };
         }
@@ -2498,13 +3381,68 @@
             const task = state.assignments.find((a) => a.id === id);
             if (!task) return;
             task.done = !task.done;
+            const fCost = Number(task.fatigueCost) || 12;
             if (task.done) {
+              adjustFatigue(fCost);
               state.coins += 150;
               state.params.Knowledge.value += 5;
               setTemporaryAbbyMood('happy', 2400);
-              showToast('Assignment complete! +150 Coins & +5 Knowledge', '🎓', ev);
+              showToast('Done! +150 Coins, +5 Knowledge, Fatigue +' + fCost + '%', '🎓', ev);
+            } else {
+              adjustFatigue(-fCost);
+              showToast('Reopened assignment (Fatigue -' + fCost + '%)', '↺', ev);
             }
             persistState(true);
+            render();
+          };
+        });
+
+        document.querySelectorAll('[data-edit-as]').forEach((btn) => {
+          btn.onclick = () => {
+            editingAssignmentId = btn.getAttribute('data-edit-as');
+            activeModal = 'editas';
+            render();
+          };
+        });
+
+        const formEditAs = document.getElementById('form-edit-assignment');
+        if (formEditAs && editingAssignmentId) {
+          formEditAs.onsubmit = (ev) => {
+            ev.preventDefault();
+            const task = state.assignments.find((a) => a.id === editingAssignmentId);
+            if (!task) return;
+            task.title = (document.getElementById('edit-as-title')?.value || task.title).trim();
+            task.course = (document.getElementById('edit-as-course')?.value || task.course).trim();
+            task.dueDate = document.getElementById('edit-as-date')?.value || task.dueDate;
+            task.priority = document.getElementById('edit-as-priority')?.value || task.priority;
+            task.estMinutes = Math.max(5, Number(document.getElementById('edit-as-est')?.value) || task.estMinutes);
+            task.fatigueCost = Math.max(0, Math.min(100, Number(document.getElementById('edit-as-fatigue')?.value) || 0));
+            editingAssignmentId = null;
+            activeModal = null;
+            persistState(true);
+            showToast('Assignment updated!', '✅', ev);
+            render();
+          };
+        }
+
+        document.querySelectorAll('[data-block-as-cal]').forEach((btn) => {
+          btn.onclick = (ev) => {
+            const id = btn.getAttribute('data-block-as-cal');
+            const task = state.assignments.find((a) => a.id === id);
+            if (!task) return;
+            const durHours = Math.max(0.5, Math.round(((Number(task.estMinutes) || 60) / 60) * 2) / 2);
+            editingCalBlock = {
+              day: state.selectedDay,
+              startHour: 14,
+              durationHours: durHours,
+              title: '[' + task.course + '] ' + task.title,
+              category: task.priority === 'high' ? 'study' : 'lab',
+              fatigueDelta: Number(task.fatigueCost) || 12,
+              done: false
+            };
+            state.activeTab = 'calendar';
+            activeModal = 'calblock';
+            spawnClickBurst(ev, '📅');
             render();
           };
         });
@@ -2611,9 +3549,10 @@
               persistState(false);
             } else if (action === 'checkin') {
               const pending = state.assignments.filter((a) => !a.done).length;
+              const highCnt = state.assignments.filter((a) => !a.done && a.priority === 'high').length;
               abbyChatHistory.push({
                 sender: 'abby',
-                text: 'Status Check: Fatigue is ' + state.fatigue + '%, Stage Goal is at ' + state.stageGoal.progress + '%, and you have ' + pending + ' pending assignments. Keep that ' + state.streakDays + '-day streak alive!'
+                text: 'Status Check: Fatigue is ' + state.fatigue + '%, and you have ' + pending + ' pending assignments (' + highCnt + ' High priority). Keep that ' + state.streakDays + '-day streak alive!'
               });
             } else if (action === 'store') {
               abbyChatHistory.push({ sender: 'abby', text: 'With ' + state.coins.toLocaleString() + ' Badges in your wallet, I recommend grabbing an Iced Uji Matcha Latte (Fatigue -8% & Thinking +2) in Konbini Mart!' });
@@ -2634,8 +3573,8 @@
             let reply = 'Got it, ' + state.profile.name + '! Take it one block at a time—want me to start a 5-minute Spark timer or open Konbini Mart?';
             if (lower.includes('tired') || lower.includes('fatigue') || lower.includes('sleep')) {
               reply = 'Your Fatigue is at ' + state.fatigue + '%. Take a 15-minute reset or grab Steam Lavender Eye Mask in Konbini Mart so you don’t burn out!';
-            } else if (lower.includes('study') || lower.includes('exam') || lower.includes('goal')) {
-              reply = 'Your ' + state.profile.major + ' goals won’t conquer themselves! Let’s lock in a 25-minute Focus session—every point in Knowledge and Thinking counts.';
+            } else if (lower.includes('study') || lower.includes('exam') || lower.includes('goal') || lower.includes('countdown')) {
+              reply = 'Your ' + state.profile.major + ' goals won’t conquer themselves! Check your Stage Goal countdown slides and lock in a 25-minute Focus block.';
             }
             abbyChatHistory.push({ sender: 'abby', text: reply });
             render();
