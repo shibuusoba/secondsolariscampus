@@ -263,8 +263,10 @@
       // Firebase & UI Runtime Variables
       let fbUser = null;
       let fbDb = null;
-      let fbStatus = 'Ready · Local / Offline Mode';
-      let gateAuthMode = 'signup';
+      let fbAuth = null;
+      let fbStatus = 'Ready · Connecting to Firebase...';
+      let fbAuthChecked = false;
+      let gateAuthMode = 'signin';
       let gateErrorMsg = '';
       let gateBusy = false;
       let activeModal = null;
@@ -424,39 +426,191 @@
         return localStorage.getItem('solaris_fb_cfg_v2') || '{}';
       }
 
-      function persistState() {
+      function persistState(pushCloud) {
         if (!fbUser) return;
         try {
           localStorage.setItem('solaris_planner_v2_' + fbUser.uid, JSON.stringify(state));
         } catch (err) {
           console.error('Failed to persist state:', err);
         }
+        if (pushCloud && fbDb && !String(fbUser.uid).startsWith('local-')) {
+          fbDb
+            .collection('solaris_planners')
+            .doc(fbUser.uid)
+            .set(
+              {
+                payload: state,
+                updatedAt: new Date().toISOString(),
+                email: fbUser.email || ''
+              },
+              { merge: true }
+            )
+            .then(() => {
+              fbStatus = 'Synced · ' + (fbUser.email || fbUser.uid);
+            })
+            .catch((err) => {
+              console.error('Firestore sync error:', err);
+              fbStatus = 'Sync error: ' + (err.message || 'Check rules');
+            });
+        }
       }
 
       function initFirebaseSafely(cfgText, isManual) {
-        if (cfgText && isManual) {
-          localStorage.setItem('solaris_fb_cfg_v2', cfgText);
+        let cfg = null;
+        try {
+          cfg = typeof cfgText === 'string' ? JSON.parse(cfgText) : cfgText;
+        } catch (err) {
+          if (isManual) showToast('Invalid Firebase JSON config.', '⚠️');
+          fbAuthChecked = true;
+          return;
         }
-        fbStatus = 'Ready · Local / Offline Mode';
-        if (isManual) showToast('Firebase config saved locally.', '☁️');
+
+        if (!cfg || !cfg.apiKey || !cfg.projectId) {
+          fbStatus = 'No Firebase config set · Paste config in Settings';
+          fbAuthChecked = true;
+          if (isManual) showToast('Saved config is missing apiKey or projectId.', '⚠️');
+          return;
+        }
+
+        if (isManual) {
+          localStorage.setItem('solaris_fb_cfg_v2', JSON.stringify(cfg, null, 2));
+        }
+
+        try {
+          if (!window.firebase) {
+            fbStatus = 'Firebase SDK unavailable · Offline mode';
+            fbAuthChecked = true;
+            return;
+          }
+
+          if (!firebase.apps.length) {
+            firebase.initializeApp(cfg);
+          }
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+          fbStatus = 'Connected · ' + cfg.projectId;
+
+          fbAuth.onAuthStateChanged((user) => {
+            fbUser = user;
+            fbAuthChecked = true;
+            gateBusy = false;
+
+            if (user) {
+              gateErrorMsg = '';
+              fbStatus = 'Synced · ' + (user.email || user.uid);
+              try {
+                const cached = localStorage.getItem('solaris_planner_v2_' + user.uid);
+                if (cached) {
+                  state = { ...createGenericDefaultState(user), ...JSON.parse(cached) };
+                } else {
+                  state = createGenericDefaultState(user);
+                }
+              } catch (e) {
+                state = createGenericDefaultState(user);
+              }
+
+              fbDb
+                .collection('solaris_planners')
+                .doc(user.uid)
+                .get()
+                .then((snap) => {
+                  if (snap.exists && snap.data() && snap.data().payload) {
+                    const remote = snap.data().payload;
+                    state = { ...createGenericDefaultState(user), ...remote };
+                    try {
+                      localStorage.setItem('solaris_planner_v2_' + user.uid, JSON.stringify(state));
+                    } catch (e) {}
+                    showOnboardingModal = false;
+                  } else if (!localStorage.getItem('solaris_planner_v2_' + user.uid)) {
+                    showOnboardingModal = true;
+                  }
+                  render();
+                })
+                .catch((err) => {
+                  console.error('Failed to load Firestore doc:', err);
+                  render();
+                });
+            } else {
+              fbStatus = 'Signed out · ' + cfg.projectId;
+              render();
+            }
+          });
+        } catch (err) {
+          console.error('Firebase init error:', err);
+          fbStatus = 'Firebase error: ' + (err.message || 'Check config');
+          fbAuthChecked = true;
+          if (isManual) showToast('Firebase init failed: ' + err.message, '⚠️');
+        }
       }
 
       function handleEmailAuthSubmit(ev) {
         ev.preventDefault();
         const email = (document.getElementById('gate-email')?.value || '').trim();
-        const uid = 'local-' + (email.replace(/[^a-zA-Z0-9]/g, '') || 'student');
-        fbUser = { uid, email, displayName: email.split('@')[0] || 'Student' };
-        fbStatus = 'Local Session: ' + email;
-        try {
-          const saved = localStorage.getItem('solaris_planner_v2_' + uid);
-          if (saved) state = { ...createGenericDefaultState(fbUser), ...JSON.parse(saved) };
-          else {
-            state = createGenericDefaultState(fbUser);
-            showOnboardingModal = true;
-          }
-        } catch (e) {
-          state = createGenericDefaultState(fbUser);
+        const password = document.getElementById('gate-password')?.value || '';
+        if (!email || !password) {
+          gateErrorMsg = 'Please enter both your email and password.';
+          render();
+          return;
         }
+        if (!fbAuth) {
+          gateErrorMsg = 'Firebase is not configured yet. Open Firebase Config below and paste your project JSON.';
+          render();
+          return;
+        }
+
+        gateBusy = true;
+        gateErrorMsg = '';
+        render();
+
+        const authPromise =
+          gateAuthMode === 'signup'
+            ? fbAuth.createUserWithEmailAndPassword(email, password)
+            : fbAuth.signInWithEmailAndPassword(email, password);
+
+        authPromise
+          .then(() => {
+            gateBusy = false;
+            gateErrorMsg = '';
+          })
+          .catch((err) => {
+            gateBusy = false;
+            gateErrorMsg = err.message || 'Authentication failed. Please check your credentials.';
+            render();
+          });
+      }
+
+      function handleGoogleSignIn() {
+        if (!fbAuth || !window.firebase) {
+          gateErrorMsg = 'Firebase is not configured yet. Open Firebase Config below and paste your project JSON.';
+          render();
+          return;
+        }
+        gateBusy = true;
+        gateErrorMsg = '';
+        render();
+
+        const provider = new firebase.auth.GoogleAuthProvider();
+        fbAuth
+          .signInWithPopup(provider)
+          .then(() => {
+            gateBusy = false;
+            gateErrorMsg = '';
+          })
+          .catch((err) => {
+            gateBusy = false;
+            gateErrorMsg = err.message || 'Google Sign-In failed.';
+            render();
+          });
+      }
+
+      function handleSignOut() {
+        if (fbAuth && fbUser) {
+          fbAuth.signOut().catch(() => {});
+        }
+        fbUser = null;
+        activeModal = null;
+        abbyDrawerOpen = false;
+        gateErrorMsg = '';
         render();
       }
 
@@ -985,6 +1139,18 @@
         applyThemeClass();
         const root = document.getElementById('app');
         if (!root) return;
+
+        if (!fbAuthChecked) {
+          root.innerHTML =
+            '<div class="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">' +
+            '<div class="w-16 h-16 rounded-2xl bg-gradient-to-b from-[#fffbeb] to-[#fef08a] border-2 border-[#facc15] shadow-sm flex items-center justify-center">' +
+            renderAbbyMascotSvg('happy', 'w-14 h-14', true) +
+            '</div>' +
+            '<div class="text-sm font-extrabold text-slate-800 dark:text-slate-100">Checking Second Solaris session...</div>' +
+            '<div class="text-xs font-mono text-slate-500">' + escapeHtml(fbStatus) + '</div>' +
+            '</div>';
+          return;
+        }
 
         if (!fbUser) {
           root.innerHTML = renderAuthGateHtml();
